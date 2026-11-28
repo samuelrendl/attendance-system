@@ -24,6 +24,22 @@ export type ChangeTimesInput = {
   now: Date;
 };
 
+export type AddTimeEntryInput = {
+  employeeId: string;
+  clockIn: Date;
+  clockOut: Date;
+  reason: string;
+  admin: CorrectionAdmin;
+  now: Date;
+};
+
+export type VoidTimeEntryInput = {
+  timeEntryId: string;
+  reason: string;
+  admin: CorrectionAdmin;
+  now: Date;
+};
+
 /**
  * Why a Correction was refused; a refused Correction changes nothing.
  *
@@ -34,6 +50,7 @@ export type ChangeTimesInput = {
  * - `no-change`: the new times are the Time entry's current ones.
  * - `time-entry-not-found`, `time-entry-voided`: there's no such Time entry,
  *   or it's Voided, so it can't be corrected again.
+ * - `employee-not-found`: there's no such Employee to add a Time entry for.
  */
 export type CorrectionProblem =
   | "reason-missing"
@@ -41,9 +58,15 @@ export type CorrectionProblem =
   | "overlap"
   | "no-change"
   | "time-entry-not-found"
-  | "time-entry-voided";
+  | "time-entry-voided"
+  | "employee-not-found";
 
 export type CorrectionResult = { ok: true } | { ok: false; problems: CorrectionProblem[] };
+
+/** An added Time entry's id, or why it wasn't added. */
+export type AddTimeEntryResult =
+  | { ok: true; timeEntryId: string }
+  | { ok: false; problems: CorrectionProblem[] };
 
 export type CorrectionKind = (typeof correction.$inferSelect)["kind"];
 
@@ -129,6 +152,79 @@ export function corrections(db: AttendanceDatabase) {
           previousClockOut: entry.clockOut,
           newClockIn: clockIn,
           newClockOut: clockOut,
+          reason,
+          adminId: input.admin.id,
+          adminEmail: input.admin.email,
+          madeAt: input.now,
+        });
+        return { ok: true } as const;
+      });
+    },
+
+    /**
+     * Adds a Time entry for an Employee who didn't Clock in at all, such as
+     * one who forgot. Any Employee can have one added, Deactivated or not.
+     */
+    async addTimeEntry(input: AddTimeEntryInput): Promise<AddTimeEntryResult> {
+      const reason = input.reason.trim();
+      return db.transaction(async (tx) => {
+        if (!(await lockEmployee(tx, input.employeeId))) {
+          return refused("employee-not-found");
+        }
+        const problems = await correctionProblems(tx, {
+          employeeId: input.employeeId,
+          reason,
+          clockIn: input.clockIn,
+          clockOut: input.clockOut,
+          now: input.now,
+        });
+        if (problems.length > 0) {
+          return refused(...problems);
+        }
+        const [added] = await tx
+          .insert(timeEntry)
+          .values({ employeeId: input.employeeId, clockIn: input.clockIn, clockOut: input.clockOut })
+          .returning({ id: timeEntry.id });
+        await tx.insert(correction).values({
+          timeEntryId: added.id,
+          kind: "add",
+          newClockIn: input.clockIn,
+          newClockOut: input.clockOut,
+          reason,
+          adminId: input.admin.id,
+          adminEmail: input.admin.email,
+          madeAt: input.now,
+        });
+        return { ok: true, timeEntryId: added.id } as const;
+      });
+    },
+
+    /**
+     * Voids a Time entry that should never have existed, such as a Clock in
+     * on the wrong name. It keeps its times and stays visible with its
+     * history, but no longer counts anywhere, and can't be corrected again.
+     */
+    async voidTimeEntry(input: VoidTimeEntryInput): Promise<CorrectionResult> {
+      const reason = input.reason.trim();
+      return db.transaction(async (tx) => {
+        const entry = await correctableTimeEntry(tx, input.timeEntryId);
+        if ("problem" in entry) {
+          return refused(entry.problem);
+        }
+        if (!reason) {
+          return refused("reason-missing");
+        }
+        await tx
+          .update(timeEntry)
+          .set({ voidedAt: input.now })
+          .where(eq(timeEntry.id, input.timeEntryId));
+        await tx.insert(correction).values({
+          timeEntryId: input.timeEntryId,
+          kind: "void",
+          previousClockIn: entry.clockIn,
+          previousClockOut: entry.clockOut,
+          newClockIn: entry.clockIn,
+          newClockOut: entry.clockOut,
           reason,
           adminId: input.admin.id,
           adminEmail: input.admin.email,
@@ -242,11 +338,8 @@ export async function latestCorrections(
 const refused = (...problems: CorrectionProblem[]) => ({ ok: false, problems }) as const;
 
 /**
- * The Time entry a Correction changes (or, for ticket 12, Voids), or why it
- * can't be corrected. It holds the Employee's row until the transaction
- * ends, as `tap` and `undo` do, so a Correction and a tap for the same
- * Employee happen one after the other and the overlap check sees every Time
- * entry as it is.
+ * The Time entry a Correction changes or Voids, or why it can't be
+ * corrected. It holds the Employee's row (see `lockEmployee`).
  */
 async function correctableTimeEntry(
   tx: AttendanceDatabase,
@@ -265,11 +358,7 @@ async function correctableTimeEntry(
   if (!owner) {
     return { problem: "time-entry-not-found" };
   }
-  await tx
-    .select({ id: employee.id })
-    .from(employee)
-    .where(eq(employee.id, owner.employeeId))
-    .for("update");
+  await lockEmployee(tx, owner.employeeId);
   // Read it again now that nothing else can change it.
   const [entry] = await tx
     .select({
@@ -289,13 +378,31 @@ async function correctableTimeEntry(
   return { employeeId: entry.employeeId, clockIn: entry.clockIn, clockOut: entry.clockOut };
 }
 
+/**
+ * Holds an Employee's row until the transaction ends, as `tap` and `undo`
+ * do, so a Correction and a tap for the same Employee happen one after the
+ * other and the overlap check sees every Time entry as it is. False if
+ * there's no such Employee.
+ */
+async function lockEmployee(tx: AttendanceDatabase, employeeId: string): Promise<boolean> {
+  if (!isUuid(employeeId)) {
+    return false;
+  }
+  const [locked] = await tx
+    .select({ id: employee.id })
+    .from(employee)
+    .where(eq(employee.id, employeeId))
+    .for("update");
+  return locked !== undefined;
+}
+
 function sameTime(a: Date | null, b: Date | null): boolean {
   return a?.getTime() === b?.getTime();
 }
 
 /**
  * The rules a Correction checks of the Time entry it leaves behind (a
- * changed one, or for ticket 12 an added one, without `timeEntryId`): a
+ * changed one, or an added one, without `timeEntryId`): a
  * reason, a Clock out after the Clock in, and no overlap with the Employee's
  * other non-voided Time entries.
  */

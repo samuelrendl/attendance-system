@@ -132,6 +132,7 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
             and(
               eq(timeEntry.employeeId, employeeId),
               isNull(timeEntry.clockOut),
+              isNull(timeEntry.voidedAt),
               gte(timeEntry.clockIn, onSiteSince(now)),
             ),
           )
@@ -156,6 +157,7 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
           .where(
             and(
               eq(timeEntry.employeeId, employeeId),
+              isNull(timeEntry.voidedAt),
               gte(timeEntry.clockIn, startOfWorkplaceDay(day, timeZone)),
               lt(timeEntry.clockIn, startOfWorkplaceDay(addDays(day, 1), timeZone)),
             ),
@@ -184,7 +186,13 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
           await db
             .selectDistinct({ employeeId: timeEntry.employeeId })
             .from(timeEntry)
-            .where(and(isNull(timeEntry.clockOut), gte(timeEntry.clockIn, onSiteSince(now))))
+            .where(
+              and(
+                isNull(timeEntry.clockOut),
+                isNull(timeEntry.voidedAt),
+                gte(timeEntry.clockIn, onSiteSince(now)),
+              ),
+            )
         ).map((row) => row.employeeId),
       );
       return active.map((e) => ({ ...e, onSite: onSite.has(e.id) }));

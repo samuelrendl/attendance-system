@@ -53,6 +53,7 @@ describe("Register cell", () => {
 
     expect(cell.span).toEqual({ from: at("2026-11-23T09:00:00"), to: at("2026-11-23T17:30:00") });
     expect(cell.minutes).toBe(7 * 60 + 45);
+    expect(cell.entryCount).toBe(2);
     expect(cell.severalEntries).toBe(true);
     expect(cell.entries).toEqual([
       {
@@ -61,6 +62,7 @@ describe("Register cell", () => {
         clockOut: at("2026-11-23T12:30:00"),
         state: "completed",
         minutes: 3 * 60 + 30,
+        voided: false,
         correction: null,
       },
       {
@@ -69,6 +71,7 @@ describe("Register cell", () => {
         clockOut: at("2026-11-23T17:30:00"),
         state: "completed",
         minutes: 4 * 60 + 15,
+        voided: false,
         correction: null,
       },
     ]);
@@ -98,6 +101,7 @@ describe("Register cell", () => {
       entries: [],
       span: null,
       minutes: 0,
+      entryCount: 0,
       severalEntries: false,
       hasMissedClockOut: false,
       hasCorrectedEntry: false,

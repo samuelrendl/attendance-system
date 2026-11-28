@@ -5,11 +5,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { isWorkplaceDay, type Timesheet } from "@/attendance";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { buttonVariants } from "@/components/ui/button";
 import { formatDay, formatDuration, formatWeek } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
 import { EmployeeStatus } from "../../employees/employee-status";
-import { cellView } from "../../register-view";
+import { addTimeEntryHref, cellView } from "../../register-view";
 import { TimeEntryList, type TimeEntryListItem } from "../../time-entry-list";
 import { WeekNav } from "../../week-nav";
 
@@ -87,6 +88,17 @@ async function EmployeeTimesheet({
           <dd>{formatDuration(timesheet.totalMinutes)}</dd>
         </dl>
       </section>
+
+      <Link
+        // Today when it's in this week, otherwise the week's Monday.
+        href={addTimeEntryHref(
+          employee.id,
+          timesheet.week.days.includes(timesheet.today) ? timesheet.today : monday,
+        )}
+        className={buttonVariants({ variant: "outline", className: "self-start" })}
+      >
+        Add a Time entry
+      </Link>
     </>
   );
 }
@@ -97,7 +109,7 @@ async function EmployeeTimesheet({
  */
 function entryList(timesheet: Timesheet, timeZone: string): TimeEntryListItem[] {
   return timesheet.days.flatMap((day) =>
-    cellView(day, timesheet.employee.name, timeZone).entries.map((entry) => ({
+    cellView(day, timesheet.employee, timeZone).entries.map((entry) => ({
       ...entry,
       day: formatDay(day.day),
     })),

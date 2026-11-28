@@ -1,7 +1,6 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { createAttendance, schema, type Attendance } from "./index";
-import { createTestAttendance, createTestDatabase } from "./testing";
+import type { Attendance } from "./index";
+import { createTestAttendance } from "./testing";
 
 // Europe/London is on GMT in November, so these UTC times are also local times.
 const at = (isoLocal: string) => new Date(`${isoLocal}Z`);
@@ -313,16 +312,16 @@ describe("A Correction is refused for a Time entry that can't be corrected:", ()
     }
   });
 
-  test("a Voided Time entry", async () => {
-    const db = await createTestDatabase();
-    const attendance = createAttendance({ db, timeZone: "Europe/London" });
+  test("a Voided Time entry, which can't be changed or voided again", async () => {
+    const attendance = await createTestAttendance();
     const ada = await addEmployee(attendance);
     const [entry] = await taps(attendance, ada.id, "2026-11-23T09:00:00", "2026-11-23T17:00:00");
-    // Until ticket 12 adds voiding as a Correction, Void it in the database.
-    await db
-      .update(schema.timeEntry)
-      .set({ voidedAt: at("2026-11-23T18:00:00") })
-      .where(eq(schema.timeEntry.id, entry));
+    await attendance.voidTimeEntry({
+      timeEntryId: entry,
+      reason: "Tapped the wrong name",
+      admin: ADMIN,
+      now: at("2026-11-23T18:00:00"),
+    });
     const before = await snapshot(attendance, entry);
 
     expect(
@@ -330,6 +329,14 @@ describe("A Correction is refused for a Time entry that can't be corrected:", ()
         timeEntryId: entry,
         clockOut: at("2026-11-23T17:30:00"),
         reason: "Left later",
+        admin: ADMIN,
+        now: at("2026-11-23T19:00:00"),
+      }),
+    ).toEqual({ ok: false, problems: ["time-entry-voided"] });
+    expect(
+      await attendance.voidTimeEntry({
+        timeEntryId: entry,
+        reason: "Still wrong",
         admin: ADMIN,
         now: at("2026-11-23T19:00:00"),
       }),
@@ -476,5 +483,196 @@ describe("Needs correction", () => {
 
     expect(await attendance.needsCorrection(at("2026-11-24T01:00:00"))).toEqual([]);
     expect(await attendance.needsCorrection(at("2026-11-24T01:00:01"))).toHaveLength(1);
+  });
+});
+
+describe("Voiding a Time entry", () => {
+  test("it stops counting in the Register, stays in its cell marked Voided, and its history shows the void", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const [morning, bogus] = await taps(
+      attendance,
+      tom.id,
+      "2026-11-23T08:00:00",
+      "2026-11-23T12:00:00",
+      "2026-11-23T13:00:00",
+      "2026-11-23T17:00:00",
+    );
+    const now = at("2026-11-23T18:00:00");
+
+    const result = await attendance.voidTimeEntry({
+      timeEntryId: bogus,
+      reason: "  Tapped the wrong name  ",
+      admin: ADMIN,
+      now,
+    });
+
+    expect(result).toEqual({ ok: true });
+    const cell = await cellOf(attendance, tom.id, "2026-11-23", now);
+    expect(cell.entries.map((entry) => [entry.id, entry.voided, entry.minutes])).toEqual([
+      [morning, false, 4 * 60],
+      [bogus, true, 0],
+    ]);
+    expect(cell.minutes).toBe(4 * 60);
+    expect(cell.span).toEqual({ from: at("2026-11-23T08:00:00"), to: at("2026-11-23T12:00:00") });
+    expect(cell.entryCount).toBe(1);
+    expect(cell.severalEntries).toBe(false);
+
+    const detail = await attendance.correctionHistory({ timeEntryId: bogus, now });
+    expect(detail?.timeEntry).toMatchObject({ voided: true, minutes: 0 });
+    expect(detail?.corrections).toEqual([
+      {
+        id: expect.any(String),
+        kind: "void",
+        before: { clockIn: at("2026-11-23T13:00:00"), clockOut: at("2026-11-23T17:00:00"), voided: false },
+        after: { clockIn: at("2026-11-23T13:00:00"), clockOut: at("2026-11-23T17:00:00"), voided: true },
+        reason: "Tapped the wrong name",
+        admin: ADMIN,
+        madeAt: now,
+      },
+    ]);
+  });
+
+  test("is refused, and changes nothing, without a reason or for an unknown Time entry", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const [entry] = await taps(attendance, tom.id, "2026-11-23T17:00:00");
+    const before = await snapshot(attendance, entry);
+    const voidEntry = (timeEntryId: string, reason: string) =>
+      attendance.voidTimeEntry({ timeEntryId, reason, admin: ADMIN, now: at("2026-11-23T18:00:00") });
+
+    expect(await voidEntry(entry, "  ")).toEqual({ ok: false, problems: ["reason-missing"] });
+    expect(await snapshot(attendance, entry)).toEqual(before);
+    for (const unknown of ["00000000-0000-4000-8000-0000000000ff", "not-a-uuid"]) {
+      expect(await voidEntry(unknown, "Bogus")).toEqual({ ok: false, problems: ["time-entry-not-found"] });
+    }
+  });
+});
+
+describe("Adding a Time entry", () => {
+  test("for an Employee who forgot to Clock in: it counts in the Register, carries the marker, and its history shows the add", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const now = at("2026-11-24T09:00:00");
+
+    const result = await attendance.addTimeEntry({
+      employeeId: tom.id,
+      clockIn: at("2026-11-23T08:00:00"),
+      clockOut: at("2026-11-23T17:00:00"),
+      reason: " Forgot to clock in ",
+      admin: ADMIN,
+      now,
+    });
+
+    if (!result.ok) throw new Error(`Add was refused: ${result.problems}`);
+    const cell = await cellOf(attendance, tom.id, "2026-11-23", now);
+    expect(cell.entries).toEqual([
+      {
+        id: result.timeEntryId,
+        clockIn: at("2026-11-23T08:00:00"),
+        clockOut: at("2026-11-23T17:00:00"),
+        state: "completed",
+        minutes: 9 * 60,
+        voided: false,
+        correction: { reason: "Forgot to clock in", madeAt: now },
+      },
+    ]);
+    expect(cell.hasCorrectedEntry).toBe(true);
+
+    const detail = await attendance.correctionHistory({ timeEntryId: result.timeEntryId, now });
+    expect(detail?.corrections).toEqual([
+      {
+        id: expect.any(String),
+        kind: "add",
+        before: null,
+        after: { clockIn: at("2026-11-23T08:00:00"), clockOut: at("2026-11-23T17:00:00"), voided: false },
+        reason: "Forgot to clock in",
+        admin: ADMIN,
+        madeAt: now,
+      },
+    ]);
+  });
+
+  test("is refused, and adds nothing, when its Clock out isn't after its Clock in or it has no reason", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const add = (clockIn: string, clockOut: string, reason = "Forgot to clock in") =>
+      attendance.addTimeEntry({
+        employeeId: tom.id,
+        clockIn: at(clockIn),
+        clockOut: at(clockOut),
+        reason,
+        admin: ADMIN,
+        now: at("2026-11-24T09:00:00"),
+      });
+
+    expect(await add("2026-11-23T08:00:00", "2026-11-23T08:00:00")).toEqual({
+      ok: false,
+      problems: ["clock-out-not-after-clock-in"],
+    });
+    expect(await add("2026-11-23T17:00:00", "2026-11-23T08:00:00", "")).toEqual({
+      ok: false,
+      problems: ["reason-missing", "clock-out-not-after-clock-in"],
+    });
+    expect(await add("2026-11-23T08:00:00", "2026-11-23T17:00:00", " ")).toEqual({
+      ok: false,
+      problems: ["reason-missing"],
+    });
+    expect((await cellOf(attendance, tom.id, "2026-11-23", at("2026-11-24T09:00:00"))).entries).toEqual([]);
+  });
+
+  test("is refused when it would overlap another of the Employee's Time entries; touching, a Voided one and another Employee's are fine", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const ada = await addEmployee(attendance, "Ada");
+    const [, afternoon] = await taps(
+      attendance,
+      tom.id,
+      "2026-11-23T08:00:00",
+      "2026-11-23T12:00:00",
+      "2026-11-23T14:00:00",
+      "2026-11-23T17:00:00",
+    );
+    await taps(attendance, ada.id, "2026-11-23T12:00:00", "2026-11-23T13:00:00");
+    const now = at("2026-11-23T18:00:00");
+    const add = (clockIn: string, clockOut: string) =>
+      attendance.addTimeEntry({
+        employeeId: tom.id,
+        clockIn: at(clockIn),
+        clockOut: at(clockOut),
+        reason: "Paper rota",
+        admin: ADMIN,
+        now,
+      });
+    const overlap = { ok: false, problems: ["overlap"] };
+
+    expect(await add("2026-11-23T11:30:00", "2026-11-23T12:30:00")).toEqual(overlap);
+    expect(await add("2026-11-23T13:00:00", "2026-11-23T14:30:00")).toEqual(overlap);
+    expect(await add("2026-11-23T07:00:00", "2026-11-23T18:00:00")).toEqual(overlap);
+    expect(await add("2026-11-23T08:00:00", "2026-11-23T09:00:00")).toEqual(overlap);
+    expect(await add("2026-11-23T12:00:00", "2026-11-23T14:00:00")).toMatchObject({ ok: true });
+
+    await attendance.voidTimeEntry({ timeEntryId: afternoon, reason: "Wasn't in", admin: ADMIN, now });
+    expect(await add("2026-11-23T15:00:00", "2026-11-23T16:00:00")).toMatchObject({ ok: true });
+  });
+
+  test("can be for a Deactivated Employee, but not for an unknown one", async () => {
+    const attendance = await createTestAttendance();
+    const grace = await addEmployee(attendance, "Grace");
+    await attendance.deactivateEmployee(grace.id, at("2026-11-25T09:00:00"));
+    const add = (employeeId: string) =>
+      attendance.addTimeEntry({
+        employeeId,
+        clockIn: at("2026-11-23T08:00:00"),
+        clockOut: at("2026-11-23T17:00:00"),
+        reason: "Her last week",
+        admin: ADMIN,
+        now: at("2026-11-26T09:00:00"),
+      });
+
+    expect(await add(grace.id)).toMatchObject({ ok: true });
+    for (const unknown of ["00000000-0000-4000-8000-0000000000ff", "not-a-uuid"]) {
+      expect(await add(unknown)).toEqual({ ok: false, problems: ["employee-not-found"] });
+    }
   });
 });

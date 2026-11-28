@@ -13,7 +13,12 @@ export type TimeEntryView = {
   clockOut: string | null;
   state: EntryState;
   duration: string;
-  /** The reason of its latest Correction, for the Corrected marker; null if never Corrected. */
+  /** Voided: listed, but it counts for nothing and can't be corrected again. */
+  voided: boolean;
+  /**
+   * The reason of its latest Correction, for the Corrected marker (or, once
+   * Voided, the Voided marker); null if never Corrected.
+   */
   correctionReason: string | null;
 };
 
@@ -21,20 +26,27 @@ export type TimeEntryView = {
 export type CellView = {
   /** What the cell is, e.g. "Ada, Mon 23 Nov". */
   label: string;
-  /** "09:00" to "17:30", "now" or "?"; null on a day without Time entries. */
+  /** "09:00" to "17:30", "now" or "?"; null on a day without Time entries (or only Voided ones). */
   span: { from: string; to: string; end: "clock-out" | "now" | "unknown" } | null;
   hours: string;
   entryCount: number;
   severalEntries: boolean;
   hasMissedClockOut: boolean;
-  /** The reasons of the day's Corrected Time entries, for the cell's marker; empty if none. */
+  /** The reasons of the day's Corrected Time entries, Voided ones aside, for the cell's marker; empty if none. */
   correctionReasons: string[];
+  /** Every Time entry of the day, Voided ones included. */
   entries: TimeEntryView[];
+  /** Where the Admin adds a Time entry for this Employee and day. */
+  addTimeEntryHref: string;
 };
 
-export function cellView(cell: RegisterCell, employeeName: string, timeZone: string): CellView {
+export function cellView(
+  cell: RegisterCell,
+  employee: { id: string; name: string },
+  timeZone: string,
+): CellView {
   return {
-    label: `${employeeName}, ${formatDay(cell.day)}`,
+    label: `${employee.name}, ${formatDay(cell.day)}`,
     span: cell.span && {
       from: formatTime(cell.span.from, timeZone),
       ...(cell.span.to === "now"
@@ -44,11 +56,11 @@ export function cellView(cell: RegisterCell, employeeName: string, timeZone: str
           : { to: formatTime(cell.span.to, timeZone), end: "clock-out" as const }),
     },
     hours: formatDuration(cell.minutes),
-    entryCount: cell.entries.length,
+    entryCount: cell.entryCount,
     severalEntries: cell.severalEntries,
     hasMissedClockOut: cell.hasMissedClockOut,
     correctionReasons: cell.entries.flatMap((entry) =>
-      entry.correction ? [entry.correction.reason] : [],
+      entry.correction && !entry.voided ? [entry.correction.reason] : [],
     ),
     entries: cell.entries.map((entry) => ({
       id: entry.id,
@@ -56,7 +68,14 @@ export function cellView(cell: RegisterCell, employeeName: string, timeZone: str
       clockOut: entry.clockOut && formatTime(entry.clockOut, timeZone),
       state: entry.state,
       duration: formatDuration(entry.minutes),
+      voided: entry.voided,
       correctionReason: entry.correction?.reason ?? null,
     })),
+    addTimeEntryHref: addTimeEntryHref(employee.id, cell.day),
   };
+}
+
+/** The page where the Admin adds a Time entry for an Employee, starting on a workplace day. */
+export function addTimeEntryHref(employeeId: string, day: string): string {
+  return `/admin/time-entries/new?${new URLSearchParams({ employee: employeeId, day })}`;
 }

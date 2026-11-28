@@ -73,6 +73,7 @@ function emptyDay(day: WorkplaceDay): RegisterCell {
     entries: [],
     span: null,
     minutes: 0,
+    entryCount: 0,
     severalEntries: false,
     hasMissedClockOut: false,
     hasCorrectedEntry: false,

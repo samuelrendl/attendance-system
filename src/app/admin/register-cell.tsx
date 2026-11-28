@@ -1,6 +1,10 @@
 "use client";
 
 import { cn } from "cn";
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { buttonVariants } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -14,15 +18,33 @@ import { TimeEntryList } from "./time-entry-list";
 
 /**
  * One Register cell: the day's span and hours, with a marker when there was
- * more than one Time entry. Clicking it shows the day's Time entries.
+ * more than one Time entry. Clicking it shows the day's Time entries. A day
+ * without any is a link to add one.
  */
 export function RegisterCell({ cell }: { cell: CellView }) {
-  if (!cell.span) {
-    return <span className="sr-only">No Time entries</span>;
+  if (cell.entries.length === 0) {
+    return (
+      <Link
+        href={cell.addTimeEntryHref}
+        // Most cells are empty: don't prefetch a page for each of them.
+        prefetch={false}
+        aria-label={`Add a Time entry: ${cell.label}`}
+        title="Add a Time entry"
+        className="flex h-full min-h-10 w-full items-center justify-center rounded-md text-muted-foreground/40 outline-none hover:bg-muted hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Plus aria-hidden className="size-3.5" />
+      </Link>
+    );
   }
+  return <CellPopover cell={cell} />;
+}
 
+function CellPopover({ cell }: { cell: CellView }) {
+  // Hidden pages stay mounted (Activity), so close the detail when one of its
+  // links is followed, or it would still be open on coming back.
+  const [open, setOpen] = useState(false);
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
           "flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left tabular-nums outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted",
@@ -31,7 +53,12 @@ export function RegisterCell({ cell }: { cell: CellView }) {
       >
         <span className="sr-only">{cell.label}: </span>
         <span className="flex items-center gap-1.5 whitespace-nowrap">
-          <Span span={cell.span} />
+          {cell.span ? (
+            <Span span={cell.span} />
+          ) : (
+            // Every Time entry that day is Voided.
+            <span className="text-muted-foreground">Voided</span>
+          )}
           {cell.severalEntries && (
             <span
               title={`${cell.entryCount} Time entries`}
@@ -50,7 +77,15 @@ export function RegisterCell({ cell }: { cell: CellView }) {
           {cell.hours}
         </span>
       </PopoverTrigger>
-      <PopoverContent align="start">
+      <PopoverContent
+        align="start"
+        className="w-80"
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) {
+            setOpen(false);
+          }
+        }}
+      >
         <CellDetail cell={cell} />
       </PopoverContent>
     </Popover>
@@ -83,6 +118,12 @@ export function CellDetail({ cell }: { cell: CellView }) {
         <p className="text-muted-foreground tabular-nums">Worked {cell.hours}</p>
       </PopoverHeader>
       <TimeEntryList entries={cell.entries} />
+      <Link
+        href={cell.addTimeEntryHref}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "self-start")}
+      >
+        Add a Time entry
+      </Link>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { CorrectedMarker } from "./corrected-marker";
+import { CorrectedMarker, VoidedMarker } from "./corrected-marker";
 import type { TimeEntryView } from "./register-view";
 
 /**
@@ -12,8 +12,9 @@ export type TimeEntryListItem = TimeEntryView & { day?: string };
 
 /**
  * Time entries, each with its Clock in, Clock out and duration, a marker
- * with the reason if it was Corrected, and a button to correct it: a day's
- * in a Register cell, a week's (with their days) on the Timesheet.
+ * with the reason if it was Corrected, and buttons to correct or void it: a
+ * day's in a Register cell, a week's (with their days) on the Timesheet. A
+ * Voided Time entry is listed, marked, with only a link to its history.
  */
 export function TimeEntryList({ entries }: { entries: TimeEntryListItem[] }) {
   return (
@@ -26,52 +27,81 @@ export function TimeEntryList({ entries }: { entries: TimeEntryListItem[] }) {
 }
 
 function TimeEntryItem({ entry }: { entry: TimeEntryListItem }) {
+  const href = `/admin/time-entries/${entry.id}`;
+  const from = `from ${entry.day ? `${entry.day}, ` : ""}${entry.clockIn}`;
   return (
     <li className="flex items-center justify-between gap-3 px-2.5 py-2 tabular-nums">
       {entry.day && (
-        <span className="w-24 shrink-0 font-medium">
+        <span className={cn("w-24 shrink-0 font-medium", entry.voided && "text-muted-foreground")}>
           {entry.day}
           <span className="sr-only">, </span>
         </span>
       )}
       <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", entry.day && "mr-auto")}>
-        <span>
+        <span className={cn("whitespace-nowrap", entry.voided && "text-muted-foreground line-through")}>
           <span className="sr-only">Clock in </span>
           {entry.clockIn}
           {" – "}
           <ClockOut entry={entry} />
         </span>
-        {entry.correctionReason !== null && <CorrectedMarker reasons={[entry.correctionReason]} />}
+        {entry.voided ? (
+          <VoidedMarker reason={entry.correctionReason ?? ""} />
+        ) : (
+          entry.correctionReason !== null && <CorrectedMarker reasons={[entry.correctionReason]} />
+        )}
       </span>
-      <span className="flex items-center gap-2">
-        <span className="text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-2">
+        <span className="whitespace-nowrap text-muted-foreground">
           <span className="sr-only">Duration </span>
           {entry.duration}
         </span>
-        <Link
-          href={`/admin/time-entries/${entry.id}`}
-          aria-label={`Correct the Time entry from ${entry.day ? `${entry.day}, ` : ""}${entry.clockIn}`}
-          className={buttonVariants({ variant: "outline", size: "xs" })}
-        >
-          Correct
-        </Link>
+        {entry.voided ? (
+          <Link
+            href={href}
+            aria-label={`Correction history of the Voided Time entry ${from}`}
+            className={buttonVariants({ variant: "outline", size: "xs" })}
+          >
+            History
+          </Link>
+        ) : (
+          <>
+            <Link
+              href={href}
+              aria-label={`Correct the Time entry ${from}`}
+              className={buttonVariants({ variant: "outline", size: "xs" })}
+            >
+              Correct
+            </Link>
+            <Link
+              href={`${href}#void`}
+              aria-label={`Void the Time entry ${from}`}
+              className={buttonVariants({ variant: "outline", size: "xs" })}
+            >
+              Void
+            </Link>
+          </>
+        )}
       </span>
     </li>
   );
 }
 
 function ClockOut({ entry }: { entry: TimeEntryView }) {
-  switch (entry.state) {
-    case "completed":
-      return (
-        <>
-          <span className="sr-only">Clock out </span>
-          {entry.clockOut}
-        </>
-      );
-    case "on-site":
-      return <span className="font-medium">On site</span>;
-    case "missed-clock-out":
-      return <span className="font-medium text-destructive">Missed clock-out</span>;
+  if (entry.clockOut) {
+    return (
+      <>
+        <span className="sr-only">Clock out </span>
+        {entry.clockOut}
+      </>
+    );
   }
+  // Open: a Voided one is neither On site nor a Missed clock-out.
+  if (entry.voided) {
+    return <span>no Clock out</span>;
+  }
+  return entry.state === "on-site" ? (
+    <span className="font-medium">On site</span>
+  ) : (
+    <span className="font-medium text-destructive">Missed clock-out</span>
+  );
 }

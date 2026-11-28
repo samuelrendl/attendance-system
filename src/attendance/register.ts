@@ -49,11 +49,15 @@ export type RegisterRow = {
 /** One Employee's day in the Register. */
 export type RegisterCell = {
   day: WorkplaceDay;
-  /** The day's Time entries, by Clock in. A Time entry belongs to the day of its Clock in. */
+  /**
+   * The day's Time entries, by Clock in, Voided ones included (marked
+   * `voided`). A Time entry belongs to the day of its Clock in. Everything
+   * else about the cell counts only the Time entries that aren't Voided.
+   */
   entries: RegisterEntry[];
   /**
    * From the earliest Clock in to the latest Clock out, or null when there
-   * are no Time entries. When the day's last Time entry is still open, the
+   * are no Time entries that aren't Voided. When the day's last Time entry is still open, the
    * span ends `now` if the Employee is On site and `unknown` if it's a
    * Missed clock-out.
    */
@@ -64,6 +68,8 @@ export type RegisterCell = {
    * nothing. Always the sum of the entries' minutes.
    */
   minutes: number;
+  /** How many of the day's Time entries aren't Voided. */
+  entryCount: number;
   /** More than one Time entry that day: the cell shows a marker. */
   severalEntries: boolean;
   /** One of the day's Time entries is a Missed clock-out. */
@@ -78,9 +84,14 @@ export type RegisterEntry = {
   clockIn: Date;
   clockOut: Date | null;
   state: EntryState;
-  /** The whole minutes it counts for at `now` (see `entryMinutes`). */
+  /** The whole minutes it counts for at `now` (see `entryMinutes`); 0 once Voided. */
   minutes: number;
-  /** Its latest Correction, for the Corrected marker; null if it was never Corrected. */
+  /** Voided: it counts for nothing and can't be corrected again. */
+  voided: boolean;
+  /**
+   * Its latest Correction, for the Corrected marker (for a Voided Time
+   * entry, the void); null if it was never Corrected.
+   */
   correction: CorrectionMarker | null;
 };
 
@@ -108,6 +119,7 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
             employeeId: timeEntry.employeeId,
             clockIn: timeEntry.clockIn,
             clockOut: timeEntry.clockOut,
+            voidedAt: timeEntry.voidedAt,
           })
           .from(timeEntry)
           .where(and(gte(timeEntry.clockIn, from), lt(timeEntry.clockIn, until)))
@@ -149,31 +161,37 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
   };
 }
 
-/** Summarises one Employee's Time entries for one day (given by Clock in, earliest first). */
+/**
+ * Summarises one Employee's Time entries for one day (given by Clock in,
+ * earliest first). Voided ones are listed but count for nothing.
+ */
 function registerCell(
   day: WorkplaceDay,
-  dayEntries: { id: string; clockIn: Date; clockOut: Date | null }[],
+  dayEntries: { id: string; clockIn: Date; clockOut: Date | null; voidedAt: Date | null }[],
   markers: Map<string, CorrectionMarker>,
   now: Date,
 ): RegisterCell {
   const entries = dayEntries.map(
-    ({ id, clockIn, clockOut }): RegisterEntry => ({
+    ({ id, clockIn, clockOut, voidedAt }): RegisterEntry => ({
       id,
       clockIn,
       clockOut,
       state: entryState({ clockIn, clockOut }, now),
-      minutes: entryMinutes({ clockIn, clockOut }, now),
+      minutes: voidedAt ? 0 : entryMinutes({ clockIn, clockOut }, now),
+      voided: voidedAt !== null,
       correction: markers.get(id) ?? null,
     }),
   );
+  const counted = entries.filter((entry) => !entry.voided);
   return {
     day,
     entries,
-    span: span(entries),
-    minutes: entries.reduce((total, entry) => total + entry.minutes, 0),
-    severalEntries: entries.length > 1,
-    hasMissedClockOut: entries.some((entry) => entry.state === "missed-clock-out"),
-    hasCorrectedEntry: entries.some((entry) => entry.correction !== null),
+    span: span(counted),
+    minutes: counted.reduce((total, entry) => total + entry.minutes, 0),
+    entryCount: counted.length,
+    severalEntries: counted.length > 1,
+    hasMissedClockOut: counted.some((entry) => entry.state === "missed-clock-out"),
+    hasCorrectedEntry: counted.some((entry) => entry.correction !== null),
   };
 }
 
