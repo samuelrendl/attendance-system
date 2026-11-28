@@ -27,7 +27,7 @@ Clicking a cell expands the day's individual Time entries. All of this is comput
 
 ## Comments
 
-**2026-11-27 (agent):** Implemented. Lint, typecheck, Vitest (14 Register tests in `src/attendance/register.test.ts`, 4 new week tests in `time-rules.test.ts`, 2 new formatting tests) and the build pass. All 16 Playwright tests, including the new `e2e/register.spec.ts`, pass twice in a row on one database with `--workers=1`. With parallel workers, the PGlite socket server fails Admin logins and Kiosk lookups at random. That also happens on the unchanged `attendance-v1`, so it isn't the Register. Docker wasn't running, so I couldn't try a real Postgres.
+**2026-11-27 (agent):** Implemented. Lint, typecheck, Vitest (14 Register tests in `src/attendance/register.test.ts`, 4 new week tests in `time-rules.test.ts`, 2 new formatting tests) and the build pass. After merging `attendance-v1` at `49a3521` (tickets 06, 07 and 08), all 17 Playwright tests, including the new `e2e/register.spec.ts`, pass twice in a row on one database with `--workers=1`. With parallel workers, the PGlite socket server fails Admin logins and Kiosk lookups at random. That also happens on the unchanged `attendance-v1`, so it isn't the Register. Docker wasn't running, so I couldn't try a real Postgres.
 
 What later tickets need to know:
 
