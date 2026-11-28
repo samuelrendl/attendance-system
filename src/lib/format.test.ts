@@ -38,6 +38,7 @@ describe("formatWeek", () => {
     expect(formatWeek("2026-11-23")).toBe("23–29 Nov 2026");
     expect(formatWeek("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
     expect(formatWeek("2026-12-28")).toBe("28 Dec 2026 – 3 Jan 2027");
+    expect(formatWeek("2026-08-31")).toBe("31 Aug – 6 Sep 2026");
   });
 });
 

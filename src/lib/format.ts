@@ -33,14 +33,25 @@ export function formatDay(day: string): string {
 
 /** The week starting on this Monday (`YYYY-MM-DD`), e.g. "23–29 Nov 2026". */
 export function formatWeek(monday: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  })
-    .formatRange(calendarDate(monday), calendarDate(addDays(monday, 6)))
-    .replace(/\s+/g, " ");
+  // Built by hand rather than with Intl's formatRange, whose spacing and month
+  // abbreviations ("Sep" vs "Sept") differ between Node/ICU builds.
+  const start = calendarParts(monday);
+  const end = calendarParts(addDays(monday, 6));
+  if (start.year !== end.year) {
+    return `${start.day} ${start.month} ${start.year} – ${end.day} ${end.month} ${end.year}`;
+  }
+  if (start.month !== end.month) {
+    return `${start.day} ${start.month} – ${end.day} ${end.month} ${end.year}`;
+  }
+  return `${start.day}–${end.day} ${end.month} ${end.year}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A workplace day ("YYYY-MM-DD") as its day number, short month and year. */
+function calendarParts(day: string): { day: number; month: string; year: number } {
+  const [year, month, date] = day.split("-").map(Number);
+  return { day: date, month: MONTHS[month - 1], year };
 }
 
 /** A workplace day's date as midnight UTC, for formatting it as a calendar date with `timeZone: "UTC"`. */
