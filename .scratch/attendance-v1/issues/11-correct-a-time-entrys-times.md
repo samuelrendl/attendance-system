@@ -15,7 +15,7 @@ This ticket also adds a **Needs correction** list in the admin area: every Misse
 
 **Blocked by:** 09 (The Register)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Admin can change a Time entry's Clock in and/or Clock out, with a reason, from the Register cell detail and the Timesheet
 - [x] Setting a Clock out on a Missed clock-out closes it, and the Register's hours update

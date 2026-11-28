@@ -8,7 +8,7 @@ A correct PIN resets the count of wrong attempts. In the admin area, the Admin c
 
 **Blocked by:** 05 (Clock in and out at the Kiosk)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The 5th consecutive wrong PIN locks the Employee out for 5 minutes, and the Kiosk shows when the lockout ends
 - [x] While locked out, even the correct PIN is refused

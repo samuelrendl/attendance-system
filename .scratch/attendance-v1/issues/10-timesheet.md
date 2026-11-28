@@ -6,7 +6,7 @@ Part of: Spec: Attendance system v1 (`.scratch/attendance-v1/spec.md`)
 
 **Blocked by:** 09 (The Register)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Clicking a name in the Register opens that Employee's Timesheet for the same week
 - [x] Every Time entry in the week is listed with its day, Clock in, Clock out (or On site / Missed clock-out) and duration

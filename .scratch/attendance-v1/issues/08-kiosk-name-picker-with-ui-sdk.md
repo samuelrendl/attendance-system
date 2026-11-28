@@ -13,7 +13,7 @@ UI SDK is used nowhere else in the app. If UI SDK can't do the job, fall back to
 
 **Blocked by:** 05 (Clock in and out at the Kiosk)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Kiosk shows active Employees as a grid, each with an On site status dot
 - [x] Typing filters the grid by name

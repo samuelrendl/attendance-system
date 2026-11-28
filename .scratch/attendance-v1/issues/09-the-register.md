@@ -14,7 +14,7 @@ Clicking a cell expands the day's individual Time entries. All of this is comput
 
 **Blocked by:** 05 (Clock in and out at the Kiosk)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] After login, the Admin lands on the Register for the current week
 - [x] Cells show the span and hours as described, with a marker for several entries

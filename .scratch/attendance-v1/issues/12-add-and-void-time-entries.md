@@ -11,7 +11,7 @@ A Voided Time entry no longer counts towards hours, On site, Missed clock-out or
 
 **Blocked by:** 11 (Correct a Time entry's times)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The Admin can add a Time entry for any Employee and day, with a reason, from the Register and the Timesheet
 - [x] The Admin can void a Time entry with a reason

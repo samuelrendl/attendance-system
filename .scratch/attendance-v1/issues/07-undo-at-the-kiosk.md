@@ -11,7 +11,7 @@ Undo isn't a Correction and leaves no history. It's accepted only within 10 seco
 
 **Blocked by:** 05 (Clock in and out at the Kiosk)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The confirmation shows Undo with a visible 10-second countdown, then returns to the name list
 - [x] Undoing a Clock in leaves the Employee as if they never tapped (not On site, no Time entry)
