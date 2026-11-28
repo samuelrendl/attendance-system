@@ -61,6 +61,7 @@ describe("Register cell", () => {
         clockOut: at("2026-11-23T12:30:00"),
         state: "completed",
         minutes: 3 * 60 + 30,
+        correction: null,
       },
       {
         id: expect.any(String),
@@ -68,6 +69,7 @@ describe("Register cell", () => {
         clockOut: at("2026-11-23T17:30:00"),
         state: "completed",
         minutes: 4 * 60 + 15,
+        correction: null,
       },
     ]);
   });
@@ -98,6 +100,7 @@ describe("Register cell", () => {
       minutes: 0,
       severalEntries: false,
       hasMissedClockOut: false,
+      hasCorrectedEntry: false,
     });
   });
 

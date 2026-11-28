@@ -13,6 +13,8 @@ export type TimeEntryView = {
   clockOut: string | null;
   state: EntryState;
   duration: string;
+  /** The reason of its latest Correction, for the Corrected marker; null if never Corrected. */
+  correctionReason: string | null;
 };
 
 /** One Register cell, ready to show. */
@@ -25,6 +27,8 @@ export type CellView = {
   entryCount: number;
   severalEntries: boolean;
   hasMissedClockOut: boolean;
+  /** The reasons of the day's Corrected Time entries, for the cell's marker; empty if none. */
+  correctionReasons: string[];
   entries: TimeEntryView[];
 };
 
@@ -43,12 +47,16 @@ export function cellView(cell: RegisterCell, employeeName: string, timeZone: str
     entryCount: cell.entries.length,
     severalEntries: cell.severalEntries,
     hasMissedClockOut: cell.hasMissedClockOut,
+    correctionReasons: cell.entries.flatMap((entry) =>
+      entry.correction ? [entry.correction.reason] : [],
+    ),
     entries: cell.entries.map((entry) => ({
       id: entry.id,
       clockIn: formatTime(entry.clockIn, timeZone),
       clockOut: entry.clockOut && formatTime(entry.clockOut, timeZone),
       state: entry.state,
       duration: formatDuration(entry.minutes),
+      correctionReason: entry.correction?.reason ?? null,
     })),
   };
 }

@@ -1,6 +1,8 @@
 // How times and durations read on screen, shared by the Kiosk and the admin
 // area. Formatting only: the Attendance module decides what the numbers are.
 
+import { workplaceDay } from "../attendance/time-rules";
+
 /** Minutes worked as hours and minutes, e.g. 465 → "7h 45m". */
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
@@ -56,3 +58,18 @@ function calendarDate(day: string): Date {
 export function formatEndTime(instant: Date, timeZone: string): string {
   return formatTime(new Date(Math.ceil(instant.getTime() / 60_000) * 60_000), timeZone);
 }
+
+/** A day and time in the workplace time zone, e.g. "Mon 23 Nov, 17:30". */
+export function formatDateTime(instant: Date, timeZone: string): string {
+  return `${formatDay(workplaceDay(instant, timeZone))}, ${formatTime(instant, timeZone)}`;
+}
+
+/**
+ * An instant as a `datetime-local` input's value in the workplace time zone,
+ * e.g. "2026-11-23T17:30" (seconds left off). Read it back with
+ * `workplaceDateTime` from the Attendance module.
+ */
+export function formatDateTimeInput(instant: Date, timeZone: string): string {
+  return `${workplaceDay(instant, timeZone)}T${formatTime(instant, timeZone)}`;
+}
+

@@ -11,6 +11,7 @@ import {
   weekDays,
   weekStart,
   isWorkplaceDay,
+  workplaceDateTime,
 } from "./time-rules";
 
 const utc = (iso: string) => new Date(`${iso}Z`);
@@ -138,6 +139,25 @@ describe("Reading a workplace day", () => {
   test("refuses anything else", () => {
     for (const value of ["", "2026-11-31", "2027-02-29", "2026-13-01", "2026-1-5", "23/11/2026", "2026-11-23T00:00"]) {
       expect(isWorkplaceDay(value), value).toBe(false);
+    }
+  });
+});
+
+describe("Reading a workplace date and time", () => {
+  test("a wall-clock time is read in the workplace time zone, whatever the season", () => {
+    expect(workplaceDateTime("2026-11-23T17:30", "Europe/London")).toEqual(utc("2026-11-23T17:30:00"));
+    expect(workplaceDateTime("2026-07-01T09:00", "Europe/London")).toEqual(utc("2026-07-01T08:00:00"));
+    expect(workplaceDateTime("2026-11-23T09:00", "America/New_York")).toEqual(utc("2026-11-23T14:00:00"));
+  });
+
+  test("a time skipped when the clocks go forward reads as the hour after", () => {
+    // 01:30 doesn't exist in London on 29 March 2026; 02:30 BST is 01:30 UTC.
+    expect(workplaceDateTime("2026-03-29T01:30", "Europe/London")).toEqual(utc("2026-03-29T01:30:00"));
+  });
+
+  test("anything else isn't a date and time", () => {
+    for (const value of ["", "2026-11-23", "2026-11-23 17:30", "2026-02-30T09:00", "2026-11-23T24:00", "2026-11-23T09:60"]) {
+      expect(workplaceDateTime(value, "Europe/London"), value).toBeNull();
     }
   });
 });

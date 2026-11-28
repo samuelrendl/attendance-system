@@ -36,6 +36,13 @@
       "when": 1795858974400,
       "tag": "0004_time_entry_kiosk_and_version",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795861039911,
+      "tag": "0005_correction",
+      "breakpoints": true
     }
   ]
 }

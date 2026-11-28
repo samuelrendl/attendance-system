@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const employee = pgTable("employee", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -21,6 +21,11 @@ export const timeEntry = pgTable("time_entry", {
     .references(() => employee.id),
   clockIn: timestamp("clock_in", { withTimezone: true }).notNull(),
   clockOut: timestamp("clock_out", { withTimezone: true }),
+  /**
+   * When an Admin Voided the Time entry through a Correction; null while it
+   * counts. A Voided Time entry is kept for history and can't be corrected again.
+   */
+  voidedAt: timestamp("voided_at", { withTimezone: true }),
   /** The Kiosk that made the Clock in; null for an entry no Kiosk made. */
   clockInKioskId: uuid("clock_in_kiosk_id"),
   /** The Kiosk that made the Clock out; null while open, or when no Kiosk made it. */
@@ -36,6 +41,36 @@ export const timeEntry = pgTable("time_entry", {
     .default(1)
     .$onUpdate(() => sql`"version" + 1`),
 });
+
+/** The kinds of Correction: change a Time entry's times, add a Time entry, or void one. */
+export const correctionKinds = ["change", "add", "void"] as const;
+
+/**
+ * A Correction an Admin made to a Time entry, with the Time entry's state
+ * before and after it. A Time entry's Corrections are its Correction history.
+ */
+export const correction = pgTable(
+  "correction",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    timeEntryId: uuid("time_entry_id")
+      .notNull()
+      .references(() => timeEntry.id),
+    kind: text("kind", { enum: correctionKinds }).notNull(),
+    /** The times before the Correction; null for an added Time entry, which didn't exist. */
+    previousClockIn: timestamp("previous_clock_in", { withTimezone: true }),
+    previousClockOut: timestamp("previous_clock_out", { withTimezone: true }),
+    /** The times after it. A void keeps the times and Voids the Time entry. */
+    newClockIn: timestamp("new_clock_in", { withTimezone: true }).notNull(),
+    newClockOut: timestamp("new_clock_out", { withTimezone: true }),
+    reason: text("reason").notNull(),
+    /** The Admin who made it (Better Auth's user id), and their email at the time. */
+    adminId: text("admin_id").notNull(),
+    adminEmail: text("admin_email").notNull(),
+    madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("correction_time_entry_idx").on(table.timeEntryId, table.madeAt)],
+);
 
 /** A device the Admin has activated as a Kiosk. Only a hash of its device token is stored. */
 export const kiosk = pgTable("kiosk", {
