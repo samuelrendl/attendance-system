@@ -32,7 +32,9 @@ export type CellView = {
   entryCount: number;
   severalEntries: boolean;
   hasMissedClockOut: boolean;
-  /** The reasons of the day's Corrected Time entries, Voided ones aside, for the cell's marker; empty if none. */
+  /** One of the day's Time entries that count has been Corrected: the cell shows the Corrected marker. */
+  hasCorrectedEntry: boolean;
+  /** The reasons of those Corrected Time entries' latest Corrections, for the marker's title. */
   correctionReasons: string[];
   /** Every Time entry of the day, Voided ones included. */
   entries: TimeEntryView[];
@@ -59,8 +61,10 @@ export function cellView(
     entryCount: cell.entryCount,
     severalEntries: cell.severalEntries,
     hasMissedClockOut: cell.hasMissedClockOut,
+    hasCorrectedEntry: cell.hasCorrectedEntry,
+    // A Voided Time entry's latest Correction is its void, which has its own marker.
     correctionReasons: cell.entries.flatMap((entry) =>
-      entry.correction && !entry.voided ? [entry.correction.reason] : [],
+      entry.correction && entry.state !== "voided" ? [entry.correction.reason] : [],
     ),
     entries: cell.entries.map((entry) => ({
       id: entry.id,

@@ -1,7 +1,6 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
-import { createAttendance, schema, type Attendance, type TapResult } from "./index";
-import { createTestAttendance, createTestDatabase } from "./testing";
+import type { Attendance, TapResult } from "./index";
+import { createTestAttendance } from "./testing";
 
 // Europe/London is on GMT in November, so these UTC times are also local times.
 const at = (isoLocal: string) => new Date(`${isoLocal}Z`);
@@ -179,17 +178,19 @@ describe("Undo at the Kiosk", () => {
     ]);
   });
 
-  test("Undo is refused once anything else has changed the Time entry", async () => {
-    const db = await createTestDatabase();
-    const attendance = createAttendance({ db, timeZone: "Europe/London" });
+  test("Undo is refused once an Admin's Correction has changed the Time entry", async () => {
+    const attendance = await createTestAttendance();
     const ada = await addEmployee(attendance);
     const clockIn = await tapper(attendance, ada.id)("2026-11-23T09:00:00");
-    // Stands in for an Admin's Correction (tickets 11 and 12): any update to
-    // the Time entry, even one that knows nothing about Undo.
-    await db
-      .update(schema.timeEntry)
-      .set({ clockIn: at("2026-11-23T08:59:00") })
-      .where(eq(schema.timeEntry.employeeId, ada.id));
+    if (clockIn.outcome !== "clocked-in") throw new Error(`Tap was ${clockIn.outcome}`);
+    const corrected = await attendance.changeTimes({
+      timeEntryId: clockIn.timeEntryId,
+      clockIn: at("2026-11-23T08:59:00"),
+      reason: "Arrived a minute earlier",
+      admin: { id: "admin-1", email: "admin@example.com" },
+      now: at("2026-11-23T09:00:03"),
+    });
+    expect(corrected).toEqual({ ok: true });
 
     expect(
       await attendance.undo({

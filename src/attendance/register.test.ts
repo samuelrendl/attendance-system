@@ -166,7 +166,7 @@ describe("Register cell", () => {
     expect(wednesday.minutes).toBe(0);
   });
 
-  test("hours are exact to the minute, and the day is the sum of its Time entries", async () => {
+  test("hours add up the Time entries' exact durations and round down once", async () => {
     const attendance = await createTestAttendance();
     const ada = await addEmployee(attendance, "Ada");
     await taps(
@@ -180,8 +180,9 @@ describe("Register cell", () => {
 
     const cell = await cellOf(attendance, ada.id, "2026-11-23", at("2026-11-23T12:00:00"));
 
+    // Each Time entry is 29m 40s: it shows 29 minutes, but the day is 59m 20s.
     expect(cell.entries.map((e) => e.minutes)).toEqual([29, 29]);
-    expect(cell.minutes).toBe(58);
+    expect(cell.minutes).toBe(59);
   });
 });
 
@@ -249,6 +250,26 @@ describe("Register week", () => {
 });
 
 describe("Register rows", () => {
+  test("the Total adds up the week's exact durations and rounds down once", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance, "Ada");
+    await taps(
+      attendance,
+      ada.id,
+      at("2026-11-23T09:00:00"),
+      at("2026-11-23T09:30:30"),
+      at("2026-11-24T09:00:00"),
+      at("2026-11-24T09:30:30"),
+    );
+
+    const register = await attendance.register({ week: "2026-11-23", now: at("2026-11-25T12:00:00") });
+
+    // Each day is 30m 30s: it shows 30 minutes, but the week is 61 minutes.
+    const [row] = register.rows;
+    expect(row.cells.map((c) => c.minutes)).toEqual([30, 30, 0, 0, 0, 0, 0]);
+    expect(row.totalMinutes).toBe(61);
+  });
+
   test("each Employee's Total sums their week", async () => {
     const attendance = await createTestAttendance();
     const ada = await addEmployee(attendance, "Ada");
@@ -330,5 +351,25 @@ describe("Register rows", () => {
     ]);
     expect(before.rows.map((r) => r.employee.id)).toEqual([ada.id]);
     expect(after.rows.map((r) => r.employee.id)).toEqual([ada.id]);
+  });
+
+  test("doesn't list a Deactivated Employee in a week whose only Time entry is Voided", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance, "Ada");
+    const grace = await addEmployee(attendance, "Grace");
+    await taps(attendance, grace.id, at("2026-11-24T09:00:00"), at("2026-11-24T17:00:00"));
+    const [bogus] = (await cellOf(attendance, grace.id, "2026-11-24", at("2026-11-24T18:00:00"))).entries;
+    const voided = await attendance.voidTimeEntry({
+      timeEntryId: bogus.id,
+      reason: "Tapped the wrong name",
+      admin: { id: "admin-1", email: "admin@example.com" },
+      now: at("2026-11-24T18:00:00"),
+    });
+    expect(voided).toEqual({ ok: true });
+    await attendance.deactivateEmployee(grace.id, at("2026-11-27T12:00:00"));
+
+    const register = await attendance.register({ week: "2026-11-23", now: at("2026-12-09T12:00:00") });
+
+    expect(register.rows.map((r) => r.employee.id)).toEqual([ada.id]);
   });
 });

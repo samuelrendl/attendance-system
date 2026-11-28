@@ -164,6 +164,18 @@ describe("Tap at the Kiosk", () => {
     expect(await tap("2026-11-23T09:59:59")).toMatchObject({ minutesToday: 59 });
   });
 
+  test("hours today add up the Time entries' exact durations and round down once", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance);
+    const tap = tapper(attendance, ada.id);
+    await tap("2026-11-23T09:00:40");
+    await tap("2026-11-23T09:30:20");
+    await tap("2026-11-23T10:00:40");
+
+    // Two Time entries of 29m 40s: 59m 20s in all.
+    expect(await tap("2026-11-23T10:30:20")).toMatchObject({ minutesToday: 59 });
+  });
+
   test("a wrong PIN is refused and records nothing", async () => {
     const attendance = await createTestAttendance();
     const ada = await addEmployee(attendance, "Ada", "1234");

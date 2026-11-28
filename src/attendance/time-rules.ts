@@ -8,17 +8,21 @@
  * arguments and never read the clock.
  */
 
-/** The parts of a Time entry the time rules look at. Voided entries must be left out by the caller. */
-export type TimedEntry = { clockIn: Date; clockOut: Date | null };
+/** The parts of a Time entry the time rules look at. Leave out `voidedAt` for one known not to be Voided. */
+export type TimedEntry = { clockIn: Date; clockOut: Date | null; voidedAt?: Date | null };
 
 /**
- * A Time entry is `completed` once it has a Clock out. An open one is
- * `on-site` until it has been open more than 16 hours, then it is a
+ * A Voided Time entry is `voided`, open or not, and counts for nothing.
+ * Otherwise a Time entry is `completed` once it has a Clock out, and an open
+ * one is `on-site` until it has been open more than 16 hours, then it is a
  * `missed-clock-out`.
  */
-export type EntryState = "completed" | "on-site" | "missed-clock-out";
+export type EntryState = "completed" | "on-site" | "missed-clock-out" | "voided";
 
-const MISSED_CLOCK_OUT_AFTER_MS = 16 * 60 * 60 * 1000;
+/** An open Time entry becomes a Missed clock-out once it has been open more than this many hours. */
+export const MISSED_CLOCK_OUT_AFTER_HOURS = 16;
+
+const MISSED_CLOCK_OUT_AFTER_MS = MISSED_CLOCK_OUT_AFTER_HOURS * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
 /**
@@ -30,8 +34,11 @@ export function onSiteSince(now: Date): Date {
   return new Date(now.getTime() - MISSED_CLOCK_OUT_AFTER_MS);
 }
 
-/** Whether a Time entry is completed, On site or a Missed clock-out at `now`. */
+/** Whether a Time entry is Voided, completed, On site or a Missed clock-out at `now`. */
 export function entryState(entry: TimedEntry, now: Date): EntryState {
+  if (entry.voidedAt) {
+    return "voided";
+  }
   if (entry.clockOut) {
     return "completed";
   }
@@ -41,23 +48,20 @@ export function entryState(entry: TimedEntry, now: Date): EntryState {
 /**
  * The whole minutes a Time entry counts for at `now`: its duration once
  * completed, the time since its Clock in while On site, and nothing for a
- * Missed clock-out. Each entry is cut down to whole minutes (no rounding up),
- * so a day's or a week's total is always the sum of its entries' minutes.
+ * Missed clock-out or a Voided one. It is cut down to whole minutes (no rounding up).
  */
 export function entryMinutes(entry: TimedEntry, now: Date): number {
-  switch (entryState(entry, now)) {
-    case "completed":
-      return wholeMinutes(entry.clockIn, entry.clockOut!);
-    case "on-site":
-      return wholeMinutes(entry.clockIn, now);
-    case "missed-clock-out":
-      return 0;
-  }
+  return minutesWorked([entry], now);
 }
 
-/** The minutes worked across these Time entries at `now` (see `entryMinutes`). Gaps between them don't count. */
+/**
+ * The whole minutes worked across these Time entries at `now`: their exact
+ * durations (see `entryMinutes`) added up, then cut down to whole minutes
+ * once, so two entries of 29m 40s make 59 minutes. Gaps between them don't count.
+ */
 export function minutesWorked(entries: readonly TimedEntry[], now: Date): number {
-  return entries.reduce((total, entry) => total + entryMinutes(entry, now), 0);
+  const totalMs = entries.reduce((total, entry) => total + durationMs(entry, now), 0);
+  return Math.floor(totalMs / MINUTE_MS);
 }
 
 /**
@@ -118,6 +122,11 @@ export function weekStart(day: WorkplaceDay): WorkplaceDay {
   return addDays(day, -daysSinceMonday);
 }
 
+/** Whether two days are in the same week (Monday to Sunday), e.g. whether today is in the week shown. */
+export function sameWeek(a: WorkplaceDay, b: WorkplaceDay): boolean {
+  return weekStart(a) === weekStart(b);
+}
+
 /** The seven days, Monday to Sunday, of the week a day belongs to. */
 export function weekDays(day: WorkplaceDay): WorkplaceDay[] {
   const monday = weekStart(day);
@@ -170,8 +179,21 @@ export function workplaceDateTime(value: string, timeZone: string): Date | null 
 
 const DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
 
-function wholeMinutes(from: Date, to: Date): number {
-  return Math.max(0, Math.floor((to.getTime() - from.getTime()) / MINUTE_MS));
+/** The exact time a Time entry counts for at `now`, in milliseconds (see `entryMinutes`). */
+function durationMs(entry: TimedEntry, now: Date): number {
+  switch (entryState(entry, now)) {
+    case "completed":
+      return elapsedMs(entry.clockIn, entry.clockOut!);
+    case "on-site":
+      return elapsedMs(entry.clockIn, now);
+    case "missed-clock-out":
+    case "voided":
+      return 0;
+  }
+}
+
+function elapsedMs(from: Date, to: Date): number {
+  return Math.max(0, to.getTime() - from.getTime());
 }
 
 /** How far the time zone's wall clock is ahead of UTC at this instant, in milliseconds. */

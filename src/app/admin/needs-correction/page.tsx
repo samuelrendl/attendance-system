@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { MISSED_CLOCK_OUT_AFTER_HOURS } from "@/attendance";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
@@ -18,7 +19,8 @@ export default function NeedsCorrectionPage() {
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold">Needs correction</h1>
         <p className="text-sm text-muted-foreground">
-          Missed clock-outs: Time entries left open more than 16 hours. Set a Clock out to close one.
+          Missed clock-outs: Time entries left open more than {MISSED_CLOCK_OUT_AFTER_HOURS} hours. Set
+          a Clock out to close one.
         </p>
       </div>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>

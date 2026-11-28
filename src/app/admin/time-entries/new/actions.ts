@@ -2,9 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { workplaceDateTime } from "@/attendance";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
+import { field } from "../../form-data";
+import { readTimes } from "../read-times";
 import { problemsToErrors, type CorrectionFormState } from "../[timeEntryId]/correction-state";
 
 /**
@@ -26,22 +27,14 @@ export async function addEntry(
     reason: field(formData, "reason"),
   };
 
-  const clockIn = workplaceDateTime(values.clockIn, workplaceTimeZone);
-  const clockOut = workplaceDateTime(values.clockOut, workplaceTimeZone);
-  if (!clockIn || !clockOut) {
-    return {
-      values,
-      errors: {
-        clockIn: clockIn ? undefined : "Enter a date and time.",
-        clockOut: clockOut ? undefined : "Enter a date and time.",
-      },
-    };
+  const times = readTimes({ clockIn: values.clockIn, clockOut: values.clockOut }, workplaceTimeZone);
+  if (!times.ok) {
+    return { values, errors: times.errors };
   }
 
   const result = await attendance.addTimeEntry({
     employeeId,
-    clockIn,
-    clockOut,
+    ...times.times,
     reason: values.reason,
     admin,
     now: new Date(),
@@ -52,9 +45,4 @@ export async function addEntry(
   // The Register and the Timesheet show the new Time entry.
   revalidatePath("/admin", "layout");
   redirect(`/admin/time-entries/${result.timeEntryId}`);
-}
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value.trim() : "";
 }

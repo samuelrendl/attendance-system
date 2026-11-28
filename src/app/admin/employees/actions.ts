@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
+import { field } from "../form-data";
 import { problemsToErrors, type EmployeeFormState } from "./form-state";
 
 // Every action checks the Admin session first, parses the form, and leaves
@@ -89,11 +90,6 @@ export async function clearLockout(employeeId: string): Promise<EmployeeFormStat
   }
   refreshEmployees();
   return {};
-}
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
 }
 
 /** Re-renders the Employees list and every Employee page. */

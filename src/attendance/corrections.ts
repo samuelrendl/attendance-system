@@ -45,6 +45,7 @@ export type VoidTimeEntryInput = {
  *
  * - `reason-missing`: every Correction needs a reason.
  * - `clock-out-not-after-clock-in`: the Clock out would be at or before the Clock in.
+ * - `in-the-future`: the Clock in or the Clock out would be after `now`.
  * - `overlap`: the Time entry would overlap another of the Employee's
  *   non-voided Time entries.
  * - `no-change`: the new times are the Time entry's current ones.
@@ -55,6 +56,7 @@ export type VoidTimeEntryInput = {
 export type CorrectionProblem =
   | "reason-missing"
   | "clock-out-not-after-clock-in"
+  | "in-the-future"
   | "overlap"
   | "no-change"
   | "time-entry-not-found"
@@ -70,16 +72,16 @@ export type AddTimeEntryResult =
 
 export type CorrectionKind = (typeof correction.$inferSelect)["kind"];
 
-/** A Time entry's state on one side of a Correction. */
-export type TimeEntryState = { clockIn: Date; clockOut: Date | null; voided: boolean };
+/** A Time entry as it was on one side of a Correction (not its `EntryState`). */
+export type TimeEntrySnapshot = { clockIn: Date; clockOut: Date | null; voided: boolean };
 
 /** One Correction in a Time entry's history. */
 export type Correction = {
   id: string;
   kind: CorrectionKind;
   /** The Time entry before the Correction; null when it added the Time entry. */
-  before: TimeEntryState | null;
-  after: TimeEntryState;
+  before: TimeEntrySnapshot | null;
+  after: TimeEntrySnapshot;
   reason: string;
   admin: CorrectionAdmin;
   madeAt: Date;
@@ -93,7 +95,7 @@ export type MissedClockOut = {
 };
 
 /** What a Corrected Time entry's marker shows: its latest Correction. */
-export type CorrectionMarker = { reason: string; madeAt: Date };
+export type CorrectionMarker = { reason: string };
 
 /** A Time entry as the Correction dialog shows it, with its Correction history. */
 export type CorrectionHistory = {
@@ -299,7 +301,7 @@ export function corrections(db: AttendanceDatabase) {
           clockIn: entry.clockIn,
           clockOut: entry.clockOut,
           state: entryState(entry, now),
-          minutes: voided ? 0 : entryMinutes(entry, now),
+          minutes: entryMinutes(entry, now),
           voided,
         },
         corrections: rows.map(toCorrection),
@@ -324,13 +326,12 @@ export async function latestCorrections(
     .selectDistinctOn([correction.timeEntryId], {
       timeEntryId: correction.timeEntryId,
       reason: correction.reason,
-      madeAt: correction.madeAt,
     })
     .from(correction)
     .where(inArray(correction.timeEntryId, timeEntryIds))
     .orderBy(correction.timeEntryId, desc(correction.madeAt), desc(correction.id));
-  for (const { timeEntryId, reason, madeAt } of rows) {
-    markers.set(timeEntryId, { reason, madeAt });
+  for (const { timeEntryId, reason } of rows) {
+    markers.set(timeEntryId, { reason });
   }
   return markers;
 }
@@ -403,8 +404,8 @@ function sameTime(a: Date | null, b: Date | null): boolean {
 /**
  * The rules a Correction checks of the Time entry it leaves behind (a
  * changed one, or an added one, without `timeEntryId`): a
- * reason, a Clock out after the Clock in, and no overlap with the Employee's
- * other non-voided Time entries.
+ * reason, a Clock out after the Clock in, no time after `now`, and no
+ * overlap with the Employee's other non-voided Time entries.
  */
 async function correctionProblems(
   tx: AttendanceDatabase,
@@ -422,9 +423,15 @@ async function correctionProblems(
   if (!entry.reason) {
     problems.push("reason-missing");
   }
-  if (entry.clockOut && entry.clockOut <= entry.clockIn) {
+  const clockOutNotAfterClockIn = entry.clockOut !== null && entry.clockOut <= entry.clockIn;
+  const inTheFuture = entry.clockIn > entry.now || (entry.clockOut !== null && entry.clockOut > entry.now);
+  if (clockOutNotAfterClockIn) {
     problems.push("clock-out-not-after-clock-in");
-  } else if (await overlapsAnother(tx, entry)) {
+  }
+  if (inTheFuture) {
+    problems.push("in-the-future");
+  }
+  if (!clockOutNotAfterClockIn && !inTheFuture && (await overlapsAnother(tx, entry))) {
     problems.push("overlap");
   }
   return problems;
@@ -473,6 +480,8 @@ function extent(entry: TimedEntry, now: Date): { from: Date; to: Date } {
       return { from: entry.clockIn, to: now < entry.clockIn ? entry.clockIn : now };
     case "missed-clock-out":
       return { from: entry.clockIn, to: entry.clockIn };
+    case "voided":
+      throw new Error("A Voided Time entry takes up no time, so it can't overlap");
   }
 }
 

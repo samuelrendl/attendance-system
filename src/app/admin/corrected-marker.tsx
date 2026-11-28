@@ -23,6 +23,18 @@ export function VoidedMarker({ reason }: { reason: string }) {
   return <Marker icon={Ban} label="Voided" title={`Voided: ${reason}`} />;
 }
 
+/**
+ * A Time entry's marker: Voided with the void's reason once Voided,
+ * otherwise Corrected with its latest Correction's reason, and none if it
+ * was never Corrected (`reason` is null).
+ */
+export function EntryMarker({ voided, reason }: { voided: boolean; reason: string | null }) {
+  if (voided) {
+    return <VoidedMarker reason={reason ?? ""} />;
+  }
+  return reason === null ? null : <CorrectedMarker reasons={[reason]} />;
+}
+
 function Marker({
   icon: Icon,
   label,

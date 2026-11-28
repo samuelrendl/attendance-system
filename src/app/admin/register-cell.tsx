@@ -68,7 +68,7 @@ function CellPopover({ cell }: { cell: CellView }) {
               <span className="sr-only">, {cell.entryCount} Time entries</span>
             </span>
           )}
-          {cell.correctionReasons.length > 0 && (
+          {cell.hasCorrectedEntry && (
             <CorrectedMarker reasons={cell.correctionReasons} compact />
           )}
         </span>

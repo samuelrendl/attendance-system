@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { entryDay, workplaceDay, type Correction, type TimeEntryState } from "@/attendance";
+import { entryDay, workplaceDay, type Correction, type TimeEntrySnapshot } from "@/attendance";
 import { formatDateTime, formatDateTimeInput, formatDay, formatDuration, formatTime } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
-import { CorrectedMarker, VoidedMarker } from "../../corrected-marker";
+import { EntryMarker } from "../../corrected-marker";
 import { addTimeEntryHref } from "../../register-view";
+import { OpenClockOut } from "../../time-entry-list";
 import { CorrectionForm } from "./correction-form";
 import { VoidForm } from "./void-form";
 
@@ -76,21 +77,12 @@ async function TimeEntry({
             {formatTime(entry.clockIn, timeZone)} –{" "}
             {entry.clockOut ? (
               timeOnDay(entry.clockOut, day, timeZone)
-            ) : entry.voided ? (
-              "no Clock out"
-            ) : entry.state === "on-site" ? (
-              <span className="font-medium">On site</span>
             ) : (
-              <span className="font-medium text-destructive">Missed clock-out</span>
+              <OpenClockOut state={entry.state} />
             )}
           </span>
           <span className="text-muted-foreground">{formatDuration(entry.minutes)}</span>
-          {latest &&
-            (entry.voided ? (
-              <VoidedMarker reason={latest.reason} />
-            ) : (
-              <CorrectedMarker reasons={[latest.reason]} />
-            ))}
+          <EntryMarker voided={entry.voided} reason={latest?.reason ?? null} />
         </p>
       </div>
 
@@ -179,11 +171,11 @@ function CorrectionItem({
 }
 
 /** "09:00–17:30", "09:00–open", with the day when it isn't the Time entry's own day. */
-function times(state: TimeEntryState, day: string, timeZone: string): string {
-  const span = `${timeOnDay(state.clockIn, day, timeZone)}–${
-    state.clockOut ? timeOnDay(state.clockOut, day, timeZone) : "open"
+function times(snapshot: TimeEntrySnapshot, day: string, timeZone: string): string {
+  const span = `${timeOnDay(snapshot.clockIn, day, timeZone)}–${
+    snapshot.clockOut ? timeOnDay(snapshot.clockOut, day, timeZone) : "open"
   }`;
-  return state.voided ? `${span} (Voided)` : span;
+  return snapshot.voided ? `${span} (Voided)` : span;
 }
 
 /** "17:30" on the given workplace day, "Tue 24 Nov, 01:00" on any other. */

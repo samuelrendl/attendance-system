@@ -7,6 +7,7 @@ import {
   entryDay,
   entryMinutes,
   entryState,
+  minutesWorked,
   startOfWorkplaceDay,
   weekDays,
   workplaceDay,
@@ -36,13 +37,17 @@ export type Register = {
 
 /**
  * One Employee's week: every active Employee has a row, and a Deactivated
- * Employee has one only in a week where they have a Time entry.
+ * Employee has one only in a week where they have a Time entry that isn't Voided.
  */
 export type RegisterRow = {
   employee: { id: string; name: string; deactivated: boolean };
   /** Seven cells, Monday to Sunday. */
   cells: RegisterCell[];
-  /** The minutes worked in the week: the sum of the cells' minutes. */
+  /**
+   * The minutes worked in the week: the exact durations of its Time entries
+   * that aren't Voided, added up and cut down to whole minutes once (see
+   * `minutesWorked`), so it can be a minute or more above the sum of the cells.
+   */
   totalMinutes: number;
 };
 
@@ -65,7 +70,8 @@ export type RegisterCell = {
   /**
    * The minutes actually worked: completed Time entries' durations, plus the
    * time since Clock in of an On site one. Gaps and Missed clock-outs count
-   * nothing. Always the sum of the entries' minutes.
+   * nothing. The entries' exact durations, added up and cut down to whole
+   * minutes once (see `minutesWorked`).
    */
   minutes: number;
   /** How many of the day's Time entries aren't Voided. */
@@ -86,7 +92,7 @@ export type RegisterEntry = {
   state: EntryState;
   /** The whole minutes it counts for at `now` (see `entryMinutes`); 0 once Voided. */
   minutes: number;
-  /** Voided: it counts for nothing and can't be corrected again. */
+  /** Voided (its `state` is `voided`): it counts for nothing and can't be corrected again. */
   voided: boolean;
   /**
    * Its latest Correction, for the Corrected marker (for a Voided Time
@@ -102,62 +108,78 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
      * The Register for the week containing `week` (or `now`), with the hours
      * worked up to `now`.
      */
-    async register({ week, now }: RegisterInput): Promise<Register> {
-      const today = workplaceDay(now, timeZone);
-      const days = weekDays(week ?? today);
-      const from = startOfWorkplaceDay(days[0], timeZone);
-      const until = startOfWorkplaceDay(addDays(days[0], 7), timeZone);
-
-      const [employees, entries] = await Promise.all([
-        db
-          .select({ id: employee.id, name: employee.name, deactivatedAt: employee.deactivatedAt })
-          .from(employee)
-          .orderBy(asc(employee.name), asc(employee.id)),
-        db
-          .select({
-            id: timeEntry.id,
-            employeeId: timeEntry.employeeId,
-            clockIn: timeEntry.clockIn,
-            clockOut: timeEntry.clockOut,
-            voidedAt: timeEntry.voidedAt,
-          })
-          .from(timeEntry)
-          .where(and(gte(timeEntry.clockIn, from), lt(timeEntry.clockIn, until)))
-          .orderBy(asc(timeEntry.clockIn), asc(timeEntry.id)),
-      ]);
-
-      const markers = await latestCorrections(
-        db,
-        entries.map((entry) => entry.id),
-      );
-
-      const rows = employees
-        .map((e): RegisterRow => {
-          const own = entries.filter((entry) => entry.employeeId === e.id);
-          const cells = days.map((day) =>
-            registerCell(
-              day,
-              own.filter((entry) => entryDay(entry, timeZone) === day),
-              markers,
-              now,
-            ),
-          );
-          return {
-            employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
-            cells,
-            totalMinutes: cells.reduce((total, cell) => total + cell.minutes, 0),
-          };
-        })
-        .filter(
-          (row) => !row.employee.deactivated || row.cells.some((cell) => cell.entries.length > 0),
-        );
-
+    async register(input: RegisterInput): Promise<Register> {
+      const register = await everyEmployeesWeek(db, timeZone, input);
       return {
-        week: { days, previous: addDays(days[0], -7), next: addDays(days[0], 7) },
-        today,
-        rows,
+        ...register,
+        rows: register.rows.filter(
+          (row) => !row.employee.deactivated || row.cells.some((cell) => cell.entryCount > 0),
+        ),
       };
     },
+  };
+}
+
+/**
+ * The Register's week with a row for every Employee, including Deactivated
+ * ones without a Time entry that counts that week, which the Register leaves
+ * out. The Timesheet reads its Employee's row from here, so it always agrees
+ * with the Register and still shows a Deactivated Employee's week.
+ */
+export async function everyEmployeesWeek(
+  db: AttendanceDatabase,
+  timeZone: string,
+  { week, now }: RegisterInput,
+): Promise<Register> {
+  const today = workplaceDay(now, timeZone);
+  const days = weekDays(week ?? today);
+  const from = startOfWorkplaceDay(days[0], timeZone);
+  const until = startOfWorkplaceDay(addDays(days[0], 7), timeZone);
+
+  const [employees, entries] = await Promise.all([
+    db
+      .select({ id: employee.id, name: employee.name, deactivatedAt: employee.deactivatedAt })
+      .from(employee)
+      .orderBy(asc(employee.name), asc(employee.id)),
+    db
+      .select({
+        id: timeEntry.id,
+        employeeId: timeEntry.employeeId,
+        clockIn: timeEntry.clockIn,
+        clockOut: timeEntry.clockOut,
+        voidedAt: timeEntry.voidedAt,
+      })
+      .from(timeEntry)
+      .where(and(gte(timeEntry.clockIn, from), lt(timeEntry.clockIn, until)))
+      .orderBy(asc(timeEntry.clockIn), asc(timeEntry.id)),
+  ]);
+
+  const markers = await latestCorrections(
+    db,
+    entries.map((entry) => entry.id),
+  );
+
+  const rows = employees.map((e): RegisterRow => {
+    const own = entries.filter((entry) => entry.employeeId === e.id);
+    const cells = days.map((day) =>
+      registerCell(
+        day,
+        own.filter((entry) => entryDay(entry, timeZone) === day),
+        markers,
+        now,
+      ),
+    );
+    return {
+      employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
+      cells,
+      totalMinutes: minutesWorked(own, now),
+    };
+  });
+
+  return {
+    week: { days, previous: addDays(days[0], -7), next: addDays(days[0], 7) },
+    today,
+    rows,
   };
 }
 
@@ -172,14 +194,14 @@ function registerCell(
   now: Date,
 ): RegisterCell {
   const entries = dayEntries.map(
-    ({ id, clockIn, clockOut, voidedAt }): RegisterEntry => ({
-      id,
-      clockIn,
-      clockOut,
-      state: entryState({ clockIn, clockOut }, now),
-      minutes: voidedAt ? 0 : entryMinutes({ clockIn, clockOut }, now),
-      voided: voidedAt !== null,
-      correction: markers.get(id) ?? null,
+    (entry): RegisterEntry => ({
+      id: entry.id,
+      clockIn: entry.clockIn,
+      clockOut: entry.clockOut,
+      state: entryState(entry, now),
+      minutes: entryMinutes(entry, now),
+      voided: entry.voidedAt !== null,
+      correction: markers.get(entry.id) ?? null,
     }),
   );
   const counted = entries.filter((entry) => !entry.voided);
@@ -187,7 +209,7 @@ function registerCell(
     day,
     entries,
     span: span(counted),
-    minutes: counted.reduce((total, entry) => total + entry.minutes, 0),
+    minutes: minutesWorked(counted, now),
     entryCount: counted.length,
     severalEntries: counted.length > 1,
     hasMissedClockOut: counted.some((entry) => entry.state === "missed-clock-out"),
@@ -206,6 +228,8 @@ function span(entries: RegisterEntry[]): RegisterCell["span"] {
       return { from, to: "now" };
     case "missed-clock-out":
       return { from, to: "unknown" };
+    case "voided":
+      throw new Error("A Voided Time entry has no part in a cell's span");
     case "completed": {
       const latestClockOut = Math.max(
         ...entries.flatMap((entry) => (entry.clockOut ? [entry.clockOut.getTime()] : [])),

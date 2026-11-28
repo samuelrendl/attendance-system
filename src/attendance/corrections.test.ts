@@ -186,6 +186,41 @@ describe("A Correction is refused, and changes nothing,", () => {
     expect(await snapshot(attendance, entry)).toEqual(before);
   });
 
+  test("when its Clock in or Clock out would be in the future; up to now is fine", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance);
+    const [entry] = await taps(attendance, ada.id, "2026-11-23T09:00:00", "2026-11-23T17:00:00");
+    const before = await snapshot(attendance, entry);
+    const now = at("2026-11-23T18:00:00");
+    const correct = (times: { clockIn?: Date; clockOut?: Date }) =>
+      attendance.changeTimes({ timeEntryId: entry, ...times, reason: "Typo", admin: ADMIN, now });
+    const refused = { ok: false, problems: ["in-the-future"] };
+
+    expect(await correct({ clockOut: at("2026-11-23T18:00:01") })).toEqual(refused);
+    expect(
+      await correct({ clockIn: at("2026-11-23T18:30:00"), clockOut: at("2026-11-23T19:00:00") }),
+    ).toEqual(refused);
+    expect(await snapshot(attendance, entry)).toEqual(before);
+
+    expect(await correct({ clockOut: now })).toEqual({ ok: true });
+  });
+
+  test("when an open Time entry's Clock in would be in the future", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance);
+    const [entry] = await taps(attendance, ada.id, "2026-11-23T09:00:00");
+
+    expect(
+      await attendance.changeTimes({
+        timeEntryId: entry,
+        clockIn: at("2026-11-23T10:30:00"),
+        reason: "Typo",
+        admin: ADMIN,
+        now: at("2026-11-23T10:00:00"),
+      }),
+    ).toEqual({ ok: false, problems: ["in-the-future"] });
+  });
+
   test("with every problem at once, when it has no reason and impossible times", async () => {
     const attendance = await createTestAttendance();
     const ada = await addEmployee(attendance);
@@ -418,7 +453,7 @@ describe("Corrected Time entries in the Register", () => {
     expect(monday.hasCorrectedEntry).toBe(true);
     expect(monday.entries.map((entry) => [entry.id, entry.correction])).toEqual([
       [morning, null],
-      [afternoon, { reason: "Checked the alarm log", madeAt: at("2026-11-23T19:00:00") }],
+      [afternoon, { reason: "Checked the alarm log" }],
     ]);
     expect(monday.minutes).toBe(3 * 60 + 4 * 60 + 45);
 
@@ -574,7 +609,7 @@ describe("Adding a Time entry", () => {
         state: "completed",
         minutes: 9 * 60,
         voided: false,
-        correction: { reason: "Forgot to clock in", madeAt: now },
+        correction: { reason: "Forgot to clock in" },
       },
     ]);
     expect(cell.hasCorrectedEntry).toBe(true);
@@ -619,6 +654,34 @@ describe("Adding a Time entry", () => {
       problems: ["reason-missing"],
     });
     expect((await cellOf(attendance, tom.id, "2026-11-23", at("2026-11-24T09:00:00"))).entries).toEqual([]);
+  });
+
+  test("is refused, and adds nothing, when its Clock in or Clock out is in the future; up to now is fine", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const now = at("2026-11-23T12:00:00");
+    const add = (clockIn: string, clockOut: string) =>
+      attendance.addTimeEntry({
+        employeeId: tom.id,
+        clockIn: at(clockIn),
+        clockOut: at(clockOut),
+        reason: "Forgot to clock in",
+        admin: ADMIN,
+        now,
+      });
+
+    // The form starts at 09:00 to 17:00, which is still to come at noon.
+    expect(await add("2026-11-23T09:00:00", "2026-11-23T17:00:00")).toEqual({
+      ok: false,
+      problems: ["in-the-future"],
+    });
+    expect(await add("2026-11-23T13:00:00", "2026-11-23T14:00:00")).toEqual({
+      ok: false,
+      problems: ["in-the-future"],
+    });
+    expect((await cellOf(attendance, tom.id, "2026-11-23", now)).entries).toEqual([]);
+
+    expect(await add("2026-11-23T09:00:00", "2026-11-23T12:00:00")).toMatchObject({ ok: true });
   });
 
   test("is refused when it would overlap another of the Employee's Time entries; touching, a Voided one and another Employee's are fine", async () => {

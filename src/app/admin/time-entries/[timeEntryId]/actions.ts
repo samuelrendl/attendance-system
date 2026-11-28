@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { workplaceDateTime } from "@/attendance";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
+import { field } from "../../form-data";
+import { readTimes } from "../read-times";
 import { problemsToErrors, type CorrectionFormState, type VoidFormState } from "./correction-state";
 
 /**
@@ -26,22 +27,20 @@ export async function correctTimes(
     reason: field(formData, "reason"),
   };
 
-  const clockIn = readTime(values.clockIn, field(formData, "clockInWas"), workplaceTimeZone);
-  const clockOut = readTime(values.clockOut, field(formData, "clockOutWas"), workplaceTimeZone);
-  if (clockIn === "invalid" || clockOut === "invalid") {
-    return {
-      values,
-      errors: {
-        clockIn: clockIn === "invalid" ? "Enter a date and time." : undefined,
-        clockOut: clockOut === "invalid" ? "Enter a date and time." : undefined,
-      },
-    };
+  const times = readTimes(
+    {
+      clockIn: changed(values.clockIn, field(formData, "clockInWas")),
+      clockOut: changed(values.clockOut, field(formData, "clockOutWas")),
+    },
+    workplaceTimeZone,
+  );
+  if (!times.ok) {
+    return { values, errors: times.errors };
   }
 
   const result = await attendance.changeTimes({
     timeEntryId,
-    clockIn,
-    clockOut,
+    ...times.times,
     reason: values.reason,
     admin,
     now: new Date(),
@@ -79,15 +78,7 @@ export async function voidEntry(
   return {};
 }
 
-/** A submitted time: unchanged (undefined), a new instant, or not a date and time. */
-function readTime(value: string, was: string, timeZone: string): Date | undefined | "invalid" {
-  if (value === was) {
-    return undefined;
-  }
-  return workplaceDateTime(value, timeZone) ?? "invalid";
-}
-
-function field(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value.trim() : "";
+/** The submitted value, or undefined if it's the one the form started from. */
+function changed(value: string, was: string): string | undefined {
+  return value === was ? undefined : value;
 }

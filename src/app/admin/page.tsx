@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { isWorkplaceDay } from "@/attendance";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { formatDay, formatDuration, formatWeek } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
@@ -11,6 +10,7 @@ import { getServer } from "@/server/attendance";
 import { EmployeeStatus } from "./employees/employee-status";
 import { OnSiteNow } from "./on-site-now";
 import { RegisterCell } from "./register-cell";
+import { dayParam } from "./search-params";
 import { cellView } from "./register-view";
 import { WeekNav } from "./week-nav";
 
@@ -18,15 +18,12 @@ export const metadata: Metadata = {
   title: "Register · Attendance",
 };
 
-/** How often the page re-renders, so an On site Employee's hours and On site now stay current. */
-const REFRESH_EVERY_MS = 30_000;
-
 // The Admin's landing page: the Register for a week (`?week=YYYY-MM-DD`, any
 // day of it; the current week without one), then who is On site now.
 export default function RegisterPage({ searchParams }: PageProps<"/admin">) {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
-      <AutoRefresh everyMs={REFRESH_EVERY_MS} />
+      <AutoRefresh />
       <section aria-labelledby="register" className="flex flex-col gap-4">
         <h1 id="register" className="font-heading text-2xl font-semibold">
           Register
@@ -53,7 +50,7 @@ async function Register({ searchParams }: Pick<PageProps<"/admin">, "searchParam
   const { week } = await searchParams;
   const { attendance, workplaceTimeZone } = getServer();
   const register = await attendance.register({
-    week: typeof week === "string" && isWorkplaceDay(week) ? week : undefined,
+    week: dayParam(week),
     now: new Date(),
   });
   const { days } = register.week;

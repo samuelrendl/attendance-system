@@ -139,6 +139,26 @@ describe("Timesheet", () => {
     ]);
     expect(after.totalMinutes).toBe(0);
   });
+
+  test("still lists a Deactivated Employee's Voided Time entry, in a week with no other", async () => {
+    const attendance = await createTestAttendance();
+    const grace = await addEmployee(attendance, "Grace");
+    await taps(attendance, grace.id, at("2026-11-24T09:00:00"), at("2026-11-24T17:00:00"));
+    const [bogus] = (await timesheetOf(attendance, grace.id, "2026-11-23", at("2026-11-24T18:00:00"))).days[1]
+      .entries;
+    await attendance.voidTimeEntry({
+      timeEntryId: bogus.id,
+      reason: "Tapped the wrong name",
+      admin: { id: "admin-1", email: "admin@example.com" },
+      now: at("2026-11-24T18:00:00"),
+    });
+    await attendance.deactivateEmployee(grace.id, at("2026-11-27T12:00:00"));
+
+    const timesheet = await timesheetOf(attendance, grace.id, "2026-11-23", at("2026-12-09T12:00:00"));
+
+    expect(timesheet.days[1].entries).toMatchObject([{ id: bogus.id, voided: true, minutes: 0 }]);
+    expect(timesheet.totalMinutes).toBe(0);
+  });
 });
 
 describe("Timesheet and Register agree", () => {
@@ -173,8 +193,9 @@ describe("Timesheet and Register agree", () => {
     const timesheet = await timesheetOf(attendance, ada.id, "2026-11-25", now);
     const row = register.rows.find((r) => r.employee.id === ada.id)!;
 
-    expect(timesheet.days.map((d) => d.minutes)).toEqual([30, 495, 0, 0, 0, 0, 30 + 165]);
-    expect(timesheet.totalMinutes).toBe(720);
+    // Sunday is 30m 40s plus 2h 45m 20s: exactly 3h 16m.
+    expect(timesheet.days.map((d) => d.minutes)).toEqual([30, 495, 0, 0, 0, 0, 196]);
+    expect(timesheet.totalMinutes).toBe(721);
     expect(timesheet.totalMinutes).toBe(row.totalMinutes);
     expect(timesheet.days).toEqual(row.cells);
     expect(timesheet.week).toEqual(register.week);

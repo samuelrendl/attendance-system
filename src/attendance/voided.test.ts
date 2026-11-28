@@ -35,20 +35,25 @@ async function voidEntry(attendance: Attendance, timeEntryId: string, isoLocal: 
   if (!result.ok) throw new Error(`Void was refused: ${result.problems}`);
 }
 
-async function addEntry(attendance: Attendance, employeeId: string, clockIn: string, clockOut: string, now: string) {
-  const result = await attendance.addTimeEntry({
-    employeeId,
-    clockIn: at(clockIn),
-    clockOut: at(clockOut),
-    reason: "Forgot to clock in",
-    admin: ADMIN,
-    now: at(now),
-  });
-  if (!result.ok) throw new Error(`Add was refused: ${result.problems}`);
-  return result.timeEntryId;
-}
-
 describe("A Voided Time entry", () => {
+  test("is Voided, not On site or a Missed clock-out, in the Register and in its Correction history", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const bogus = await tap(attendance, tom.id, "2026-11-23T17:00:00");
+    await voidEntry(attendance, bogus.timeEntryId, "2026-11-23T17:05:00");
+
+    // Still open: within 16 hours it would be On site, after them a Missed clock-out.
+    for (const now of [at("2026-11-23T17:10:00"), at("2026-11-25T09:00:00")]) {
+      const register = await attendance.register({ week: "2026-11-23", now });
+      const [monday] = register.rows.find((r) => r.employee.id === tom.id)!.cells;
+      expect(monday.entries).toMatchObject([{ id: bogus.timeEntryId, state: "voided", minutes: 0 }]);
+      expect(monday.hasMissedClockOut).toBe(false);
+
+      const history = await attendance.correctionHistory({ timeEntryId: bogus.timeEntryId, now });
+      expect(history?.timeEntry).toMatchObject({ state: "voided", minutes: 0 });
+    }
+  });
+
   test("doesn't make its Employee On site now", async () => {
     const attendance = await createTestAttendance();
     const tom = await addEmployee(attendance, "Tom");
@@ -103,14 +108,9 @@ describe("A Voided Time entry", () => {
     await tap(attendance, tom.id, "2026-11-23T09:00:00");
     const clockOut: TapResult = await tap(attendance, tom.id, "2026-11-23T17:00:00");
     if (clockOut.outcome !== "clocked-out") throw new Error(`Tap was ${clockOut.outcome}`);
-    const later = await addEntry(
-      attendance,
-      tom.id,
-      "2026-11-23T17:30:00",
-      "2026-11-23T18:00:00",
-      "2026-11-23T17:00:02",
-    );
-    await voidEntry(attendance, later, "2026-11-23T17:00:03");
+    // Tom taps again by mistake, clocking in a later Time entry, and the Admin voids it.
+    const later = await tap(attendance, tom.id, "2026-11-23T17:00:01");
+    await voidEntry(attendance, later.timeEntryId, "2026-11-23T17:00:03");
 
     expect(
       await attendance.undo({ handle: clockOut.undo, kioskId: KIOSK_ID, now: at("2026-11-23T17:00:05") }),
