@@ -8,6 +8,9 @@ import {
   minutesWorkedOn,
   startOfWorkplaceDay,
   workplaceDay,
+  weekDays,
+  weekStart,
+  isWorkplaceDay,
 } from "./time-rules";
 
 const utc = (iso: string) => new Date(`${iso}Z`);
@@ -102,5 +105,39 @@ describe("Workplace day", () => {
   test("days count on across month and year ends", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("Workplace week", () => {
+  test("runs Monday to Sunday", () => {
+    expect(weekDays("2026-11-25")).toEqual([
+      "2026-11-23",
+      "2026-11-24",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+      "2026-11-29",
+    ]);
+  });
+
+  test("starts on the Monday on or before a day", () => {
+    expect(weekStart("2026-11-23")).toBe("2026-11-23");
+    expect(weekStart("2026-11-29")).toBe("2026-11-23");
+    expect(weekStart("2026-11-30")).toBe("2026-11-30");
+    expect(weekStart("2027-01-01")).toBe("2026-12-28");
+  });
+});
+
+describe("Reading a workplace day", () => {
+  test("accepts a real calendar date as YYYY-MM-DD", () => {
+    expect(isWorkplaceDay("2026-11-23")).toBe(true);
+    expect(isWorkplaceDay("2028-02-29")).toBe(true);
+  });
+
+  test("refuses anything else", () => {
+    for (const value of ["", "2026-11-31", "2027-02-29", "2026-13-01", "2026-1-5", "23/11/2026", "2026-11-23T00:00"]) {
+      expect(isWorkplaceDay(value), value).toBe(false);
+    }
   });
 });

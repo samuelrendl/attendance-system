@@ -17,6 +17,37 @@ export function formatTime(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+/** A workplace day (`YYYY-MM-DD`) as a column heading, e.g. "Mon 23 Nov". */
+export function formatDay(day: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  })
+    .format(calendarDate(day))
+    .replace(",", "");
+}
+
+/** The week starting on this Monday (`YYYY-MM-DD`), e.g. "23–29 Nov 2026". */
+export function formatWeek(monday: string): string {
+  const start = calendarDate(monday);
+  const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+    .formatRange(start, end)
+    .replace(/\s+/g, " ");
+}
+
+/** A workplace day's date as midnight UTC, for formatting it as a calendar date with `timeZone: "UTC"`. */
+function calendarDate(day: string): Date {
+  return new Date(`${day}T00:00:00Z`);
+}
+
 /**
  * When something ends (e.g. a PIN lockout), as a 24-hour time rounded up to
  * the minute: one ending at 09:05:40 reads "09:06", so it is never still

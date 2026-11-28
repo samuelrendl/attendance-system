@@ -10,10 +10,12 @@ test("the admin area without a session redirects to the login page", async ({
   await expect(page.getByRole("heading", { name: "Admin login" })).toBeVisible();
 });
 
-test("the Admin logs in with the seeded email and password", async ({ page }) => {
+test("the Admin logs in with the seeded email and password and lands on the Register", async ({
+  page,
+}) => {
   await logInAsAdmin(page);
 
-  await expect(page.getByRole("heading", { name: "On site now" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Register", level: 1 })).toBeVisible();
 });
 
 test("a wrong password is refused", async ({ page }) => {

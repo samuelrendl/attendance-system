@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatDuration, formatEndTime, formatTime } from "./format";
+import { formatDay, formatDuration, formatEndTime, formatTime, formatWeek } from "./format";
 
 describe("formatDuration", () => {
   test("shows hours and minutes", () => {
@@ -15,6 +15,21 @@ describe("formatTime", () => {
     const instant = new Date("2026-11-23T17:30:00Z");
     expect(formatTime(instant, "Europe/London")).toBe("17:30");
     expect(formatTime(instant, "Pacific/Auckland")).toBe("06:30");
+  });
+});
+
+describe("formatDay", () => {
+  test("shows a workplace day's weekday, date and month", () => {
+    expect(formatDay("2026-11-23")).toBe("Mon 23 Nov");
+    expect(formatDay("2026-11-29")).toBe("Sun 29 Nov");
+  });
+});
+
+describe("formatWeek", () => {
+  test("shows a week from its Monday to its Sunday", () => {
+    expect(formatWeek("2026-11-23")).toBe("23–29 Nov 2026");
+    expect(formatWeek("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
+    expect(formatWeek("2026-12-28")).toBe("28 Dec 2026 – 3 Jan 2027");
   });
 });
 
