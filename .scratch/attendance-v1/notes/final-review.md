@@ -48,3 +48,24 @@ Two-axis review: Standards and Spec. Fix everything below in one pass. Decisions
 - the 30 s auto-refresh
 - the setup-wizard time zone check
 - the known deviations: 08 filters instead of typeahead; 11's Correction dialog is a page
+
+## Outcome
+
+Fixed on `review-fixes`, 2026-11-28 (agent). One commit per item or closely related pair.
+
+1. **Fixed.** `minutesWorked` adds exact durations (ms) and rounds down once; `entryMinutes` is one entry's. Register cells, the weekly Total (summed from the week's entries, not the cells), the Timesheet and the Kiosk's hours today all use it. The test now expects 59. New tests cover a Total above its cells' sum (61 from 30 + 30) and hours today. "Timesheet and Register agree" now expects 196 and 721. Spec "Day and week" updated.
+2. **Fixed.** New `in-the-future` problem from `changeTimes` and `addTimeEntry` when either resulting time is after `now`; `now` itself is fine. Form message: "The Clock in and Clock out can't be in the future." Spec Corrections updated. Knock-ons: a voided test that added a future entry now makes it with a tap; the add-and-void E2E moves the form's 09:00–17:00 to the day before. **For the owner:** the Add page still starts at 09:00–17:00, so adding one for today is refused until 17:00.
+3. **Fixed.** Rows need a cell with `entryCount > 0`. The Timesheet now reads from the same unfiltered week (`everyEmployeesWeek`), so it still lists that Voided entry (new guard test). Its separate Employee lookup went. Spec wording says "non-voided".
+4. **Fixed.** Uses `changeTimes`.
+5. **Fixed.** `EntryState` gains `voided` (from `entryState` when `voidedAt` is set, open or not), and it counts 0. The Register and `correctionHistory` return it. The pages share `OpenClockOut`, which just renders the state. `RegisterEntry.voided` is kept.
+6. **Fixed.** The cell's marker shows on `hasCorrectedEntry`. The view still collects the marker's title reasons from entries whose state isn't `voided`, since the module gives a flag, not reasons.
+7. **Fixed.** One `field()` (`src/app/admin/form-data.ts`), decided **not** to trim: the module trims names and reasons, and a spaced PIN fails either way. One `readTimes` holds the only "Enter a date and time.". `CorrectionForm` and `AddTimeEntryForm` share `TimesFields`. `dayParam` parses `?week` on both pages and the Add page's `?day`. `AutoRefresh` owns the 30 s interval; the Kiosk's 60 s name-list refresh is a different interval and stays.
+8. **Fixed.** `EntryMarker` in `corrected-marker.tsx`.
+9. **Fixed.** Renamed to `TimeEntrySnapshot`.
+10. **Fixed.** Removed (the Correction history keeps its own `madeAt`).
+11. **Fixed.** Also needed a `@` alias in `vitest.config.mts`, as Vitest didn't resolve tsconfig paths.
+12. **Fixed.** `formatWeek` uses `addDays`. New module helper `sameWeek` (with a test) for "is today in this week" in `WeekNav` and the Timesheet.
+13. **Fixed.** New exported `MISSED_CLOCK_OUT_AFTER_HOURS` drives the copy and the rule.
+14. **Skipped.** Bundling `reason`/`admin`/`now` would change all 39 call sites (3 actions, the rest tests) for no behaviour change.
+
+Checks: lint, typecheck, 212 unit tests, build, and all 23 Playwright tests pass. Docker wasn't running, so the E2E ran on PGlite with `--workers=1`.
