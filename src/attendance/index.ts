@@ -25,7 +25,7 @@ export type {
   CorrectionProblem,
   CorrectionResult,
   MissedClockOut,
-  TimeEntryState,
+  TimeEntrySnapshot,
   VoidTimeEntryInput,
 } from "./corrections";
 export type { Employee, EmployeeProblem, EmployeeResult, Lockout } from "./employees";

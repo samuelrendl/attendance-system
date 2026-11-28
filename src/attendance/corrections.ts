@@ -72,16 +72,16 @@ export type AddTimeEntryResult =
 
 export type CorrectionKind = (typeof correction.$inferSelect)["kind"];
 
-/** A Time entry's state on one side of a Correction. */
-export type TimeEntryState = { clockIn: Date; clockOut: Date | null; voided: boolean };
+/** A Time entry as it was on one side of a Correction (not its `EntryState`). */
+export type TimeEntrySnapshot = { clockIn: Date; clockOut: Date | null; voided: boolean };
 
 /** One Correction in a Time entry's history. */
 export type Correction = {
   id: string;
   kind: CorrectionKind;
   /** The Time entry before the Correction; null when it added the Time entry. */
-  before: TimeEntryState | null;
-  after: TimeEntryState;
+  before: TimeEntrySnapshot | null;
+  after: TimeEntrySnapshot;
   reason: string;
   admin: CorrectionAdmin;
   madeAt: Date;
