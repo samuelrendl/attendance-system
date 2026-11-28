@@ -13,6 +13,7 @@ import {
   weekStart,
   isWorkplaceDay,
   workplaceDateTime,
+  suggestedTimes,
 } from "./time-rules";
 
 const utc = (iso: string) => new Date(`${iso}Z`);
@@ -178,5 +179,45 @@ describe("Reading a workplace date and time", () => {
     for (const value of ["", "2026-11-23", "2026-11-23 17:30", "2026-02-30T09:00", "2026-11-23T24:00", "2026-11-23T09:60"]) {
       expect(workplaceDateTime(value, "Europe/London"), value).toBeNull();
     }
+  });
+});
+
+describe("Suggested times for adding a Time entry", () => {
+  const zone = "Europe/London";
+
+  test("on a past day, it suggests 09:00–17:00", () => {
+    expect(suggestedTimes("2026-11-20", utc("2026-11-23T14:37:45"), zone)).toEqual({
+      clockIn: utc("2026-11-20T09:00:00"),
+      clockOut: utc("2026-11-20T17:00:00"),
+    });
+  });
+
+  test("today, it ends at now, to the minute, so the suggestion isn't in the future", () => {
+    expect(suggestedTimes("2026-11-23", utc("2026-11-23T14:37:45"), zone)).toEqual({
+      clockIn: utc("2026-11-23T09:00:00"),
+      clockOut: utc("2026-11-23T14:37:00"),
+    });
+  });
+
+  test("today before 09:00, it starts an hour before now", () => {
+    expect(suggestedTimes("2026-11-23", utc("2026-11-23T07:20:00"), zone)).toEqual({
+      clockIn: utc("2026-11-23T06:20:00"),
+      clockOut: utc("2026-11-23T07:20:00"),
+    });
+  });
+
+  test("just after midnight, it starts at midnight, so the Time entry stays on today", () => {
+    expect(suggestedTimes("2026-11-23", utc("2026-11-23T00:30:00"), zone)).toEqual({
+      clockIn: utc("2026-11-23T00:00:00"),
+      clockOut: utc("2026-11-23T00:30:00"),
+    });
+  });
+
+  test("today is the workplace's today, not UTC's", () => {
+    // 23:30 UTC on the 23rd is already 12:30 on the 24th in Auckland (UTC+13 in November).
+    expect(suggestedTimes("2026-11-24", utc("2026-11-23T23:30:00"), "Pacific/Auckland")).toEqual({
+      clockIn: workplaceDateTime("2026-11-24T09:00", "Pacific/Auckland"),
+      clockOut: workplaceDateTime("2026-11-24T12:30", "Pacific/Auckland"),
+    });
   });
 });

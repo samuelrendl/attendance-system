@@ -27,14 +27,15 @@ async function clockIn(page: Page, name: string, pin: string) {
 }
 
 /**
- * Moves the Add form's times (09:00 to 17:00 on the day it was opened for) to
- * the day before, so they are never in the future, whatever time the test runs.
+ * Sets the Add form to 09:00–17:00 on the day before the one it was opened
+ * for, so the times are never in the future, whatever time the test runs.
+ * (Opened for today, the form itself ends at now.)
  */
-async function startTheDayBefore(page: Page) {
-  for (const label of ["Clock in", "Clock out"]) {
-    const input = page.getByLabel(label, { exact: true });
-    await input.fill(dayBefore(await input.inputValue()));
-  }
+async function workedTheDayBefore(page: Page) {
+  const clockIn = page.getByLabel("Clock in", { exact: true });
+  const [day] = dayBefore(await clockIn.inputValue()).split("T");
+  await clockIn.fill(`${day}T09:00`);
+  await page.getByLabel("Clock out", { exact: true }).fill(`${day}T17:00`);
 }
 
 /** A `datetime-local` value ("2026-11-23T09:00") one calendar day earlier. */
@@ -76,11 +77,11 @@ test("the Admin voids a bogus Clock in and adds the day's real Time entry from t
   ).toBeVisible();
   await expect(detail.getByRole("link", { name: /^Correct the Time entry/ })).toHaveCount(0);
 
-  // Add the real Time entry: 09:00–17:00, as the form starts, but the day
-  // before, as 17:00 today may still be to come.
+  // Add the real Time entry: 09:00–17:00, the day before, as 17:00 today may
+  // still be to come.
   await detail.getByRole("link", { name: "Add a Time entry" }).click();
   await expect(page.getByRole("heading", { name: "Add a Time entry" })).toBeVisible();
-  await startTheDayBefore(page);
+  await workedTheDayBefore(page);
   await page.getByLabel("Reason", { exact: true }).fill("Forgot to clock in");
   await page.getByRole("button", { name: "Add Time entry" }).click();
   await expect(page.getByRole("heading", { name: "Correct a Time entry" })).toBeVisible();
@@ -108,7 +109,7 @@ test("the Timesheet and an empty Register cell link to adding a Time entry", asy
   await page.getByRole("link", { name: `← ${name}'s Timesheet` }).click();
   await expect(page.getByRole("heading", { name: `Timesheet: ${name}`, level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Add a Time entry" }).click();
-  await startTheDayBefore(page);
+  await workedTheDayBefore(page);
   await page.getByLabel("Reason", { exact: true }).fill("Worked from the other site");
   await page.getByRole("button", { name: "Add Time entry" }).click();
   await expect(page.getByRole("heading", { name: "Correct a Time entry" })).toBeVisible();
