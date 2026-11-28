@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const employee = pgTable("employee", {
@@ -20,6 +21,20 @@ export const timeEntry = pgTable("time_entry", {
     .references(() => employee.id),
   clockIn: timestamp("clock_in", { withTimezone: true }).notNull(),
   clockOut: timestamp("clock_out", { withTimezone: true }),
+  /** The Kiosk that made the Clock in; null for an entry no Kiosk made. */
+  clockInKioskId: uuid("clock_in_kiosk_id"),
+  /** The Kiosk that made the Clock out; null while open, or when no Kiosk made it. */
+  clockOutKioskId: uuid("clock_out_kiosk_id"),
+  /**
+   * Goes up by one on every update made through Drizzle, without the update
+   * having to set it. An Undo handle carries the version its tap left, so any
+   * later change to the Time entry (another tap, a Correction) refuses the
+   * Undo.
+   */
+  version: integer("version")
+    .notNull()
+    .default(1)
+    .$onUpdate(() => sql`"version" + 1`),
 });
 
 /** A device the Admin has activated as a Kiosk. Only a hash of its device token is stored. */
