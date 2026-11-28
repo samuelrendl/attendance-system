@@ -95,7 +95,7 @@ export type MissedClockOut = {
 };
 
 /** What a Corrected Time entry's marker shows: its latest Correction. */
-export type CorrectionMarker = { reason: string; madeAt: Date };
+export type CorrectionMarker = { reason: string };
 
 /** A Time entry as the Correction dialog shows it, with its Correction history. */
 export type CorrectionHistory = {
@@ -326,13 +326,12 @@ export async function latestCorrections(
     .selectDistinctOn([correction.timeEntryId], {
       timeEntryId: correction.timeEntryId,
       reason: correction.reason,
-      madeAt: correction.madeAt,
     })
     .from(correction)
     .where(inArray(correction.timeEntryId, timeEntryIds))
     .orderBy(correction.timeEntryId, desc(correction.madeAt), desc(correction.id));
-  for (const { timeEntryId, reason, madeAt } of rows) {
-    markers.set(timeEntryId, { reason, madeAt });
+  for (const { timeEntryId, reason } of rows) {
+    markers.set(timeEntryId, { reason });
   }
   return markers;
 }

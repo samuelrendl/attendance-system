@@ -453,7 +453,7 @@ describe("Corrected Time entries in the Register", () => {
     expect(monday.hasCorrectedEntry).toBe(true);
     expect(monday.entries.map((entry) => [entry.id, entry.correction])).toEqual([
       [morning, null],
-      [afternoon, { reason: "Checked the alarm log", madeAt: at("2026-11-23T19:00:00") }],
+      [afternoon, { reason: "Checked the alarm log" }],
     ]);
     expect(monday.minutes).toBe(3 * 60 + 4 * 60 + 45);
 
@@ -609,7 +609,7 @@ describe("Adding a Time entry", () => {
         state: "completed",
         minutes: 9 * 60,
         voided: false,
-        correction: { reason: "Forgot to clock in", madeAt: now },
+        correction: { reason: "Forgot to clock in" },
       },
     ]);
     expect(cell.hasCorrectedEntry).toBe(true);
