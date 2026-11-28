@@ -22,7 +22,7 @@ async function activateThisDevice(page: Page) {
 }
 
 async function tap(page: Page, name: string, pin: string) {
-  await page.getByRole("list", { name: "Employees" }).getByRole("button", { name }).click();
+  await page.getByRole("listbox", { name: "Employees" }).getByRole("option", { name }).click();
   await page.getByLabel("PIN", { exact: true }).fill(pin);
   await page.getByRole("button", { name: "OK" }).click();
 }
@@ -42,7 +42,7 @@ test("an Employee clocks in and out at an activated Kiosk", async ({ page }) => 
   await expect(confirmation(page)).toContainText("Worked today: 0h 00m");
   // It offers Undo with a countdown, then returns to the name list by itself.
   await expect(page.getByRole("button", { name: /^Undo \d+s$/ })).toBeVisible();
-  await expect(page.getByRole("button", { name })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("option", { name })).toBeVisible({ timeout: 15_000 });
   await expect(confirmation(page)).toHaveCount(0);
 
   // The Admin sees them On site now.
@@ -56,7 +56,7 @@ test("an Employee clocks in and out at an activated Kiosk", async ({ page }) => 
   await expect(confirmation(page)).toContainText("Clocked out");
   await expect(confirmation(page)).toContainText("Worked today:");
   await page.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name })).toBeVisible();
+  await expect(page.getByRole("option", { name })).toBeVisible();
 
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "On site now" })).toBeVisible();
@@ -97,7 +97,7 @@ test("an Employee undoes an accidental Clock in", async ({ page }) => {
 
   await expect(confirmation(page)).toContainText("Clock in undone");
   await expect(confirmation(page)).toContainText(`${name} is not On site.`);
-  await expect(page.getByRole("button", { name })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("option", { name })).toBeVisible({ timeout: 10_000 });
 
   // The Admin doesn't see them On site now.
   await page.goto("/admin");
