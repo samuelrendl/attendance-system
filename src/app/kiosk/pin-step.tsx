@@ -10,11 +10,23 @@ import type { PickedEmployee } from "./name-list";
 /** A tap that clocked the Employee in or out. */
 export type Tapped = Extract<KioskTapView, { outcome: "clocked-in" | "clocked-out" }>;
 
-const messages: Record<Exclude<KioskTapView["outcome"], Tapped["outcome"]>, string> = {
-  "wrong-pin": "Wrong PIN. Try again.",
-  "unknown-employee": "You can't clock in or out here. Ask the Admin.",
-  "not-a-kiosk": "This device is no longer a Kiosk.",
-};
+function isTapped(view: KioskTapView): view is Tapped {
+  return view.outcome === "clocked-in" || view.outcome === "clocked-out";
+}
+
+/** What the PIN step says when a tap didn't clock the Employee in or out. */
+function message(view: Exclude<KioskTapView, Tapped>): string {
+  switch (view.outcome) {
+    case "wrong-pin":
+      return "Wrong PIN. Try again.";
+    case "locked-out":
+      return `Too many wrong PINs. You're locked out until ${view.until}.`;
+    case "unknown-employee":
+      return "You can't clock in or out here. Ask the Admin.";
+    case "not-a-kiosk":
+      return "This device is no longer a Kiosk.";
+  }
+}
 
 /**
  * The PIN step for the Employee picked on the name step. It doesn't care how
@@ -47,12 +59,12 @@ export function PinStep({
         setError("Something went wrong. Try again, or reload the page.");
         return;
       }
-      if (view.outcome === "clocked-in" || view.outcome === "clocked-out") {
+      if (isTapped(view)) {
         onTapped(view);
         return;
       }
       setPin("");
-      setError(messages[view.outcome]);
+      setError(message(view));
       input.current?.focus();
       if (view.outcome === "not-a-kiosk") {
         onNotAKiosk();
