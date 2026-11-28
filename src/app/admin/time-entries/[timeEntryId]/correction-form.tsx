@@ -2,8 +2,7 @@
 
 import { useActionState, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Field, invalid } from "../form-field";
+import { TimesFields } from "../times-fields";
 import { correctTimes } from "./actions";
 import type { CorrectionFormState } from "./correction-state";
 
@@ -34,43 +33,14 @@ export function CorrectionForm({
     <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="clockInWas" value={clockIn} />
       <input type="hidden" name="clockOutWas" value={clockOut} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id={`${id}-clock-in`} label="Clock in" error={errors.clockIn}>
-          <Input
-            id={`${id}-clock-in`}
-            name="clockIn"
-            type="datetime-local"
-            defaultValue={state.values?.clockIn ?? clockIn}
-            required
-            {...invalid(`${id}-clock-in`, errors.clockIn)}
-          />
-        </Field>
-        <Field
-          id={`${id}-clock-out`}
-          label="Clock out"
-          hint={clockOut ? undefined : "Open: set a Clock out to close it."}
-          error={errors.clockOut}
-        >
-          <Input
-            id={`${id}-clock-out`}
-            name="clockOut"
-            type="datetime-local"
-            defaultValue={state.values?.clockOut ?? clockOut}
-            required={clockOut !== ""}
-            {...invalid(`${id}-clock-out`, errors.clockOut)}
-          />
-        </Field>
-      </div>
-      <Field id={`${id}-reason`} label="Reason" error={errors.reason}>
-        <Input
-          id={`${id}-reason`}
-          name="reason"
-          autoComplete="off"
-          defaultValue={state.values?.reason}
-          required
-          {...invalid(`${id}-reason`, errors.reason)}
-        />
-      </Field>
+      <TimesFields
+        id={id}
+        clockIn={clockIn}
+        clockOut={clockOut}
+        clockOutHint={clockOut ? undefined : "Open: set a Clock out to close it."}
+        clockOutRequired={clockOut !== ""}
+        state={state}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : "Save Correction"}
