@@ -94,3 +94,31 @@ test("Needs correction is in the admin area", async ({ page }) => {
   await page.getByRole("link", { name: "Needs correction" }).click();
   await expect(page.getByRole("heading", { name: "Needs correction", level: 1 })).toBeVisible();
 });
+
+test("the Admin corrects a Time entry from the Timesheet, which then shows the marker and the reason", async ({
+  page,
+}) => {
+  const name = uniqueName("Grace");
+  const reason = "Started at the other site";
+  await logInAsAdmin(page);
+  await addEmployee(page, name, "2468");
+  await clockInAndOut(page, name, "2468");
+
+  await page.goto("/admin");
+  await registerRow(page, name).getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { name: `Timesheet: ${name}`, level: 1 })).toBeVisible();
+  const timesheet = page.getByRole("region", { name: /^Time entries, / });
+  await timesheet.getByRole("link", { name: /^Correct the Time entry from \w{3} \d{1,2} \w{3}, / }).click();
+
+  const clockIn = page.getByLabel("Clock in", { exact: true });
+  await clockIn.fill(moveBy(await clockIn.inputValue(), -30));
+  await page.getByLabel("Reason").fill(reason);
+  await page.getByRole("button", { name: "Save Correction" }).click();
+  await expect(page.getByText("Correction saved.")).toBeVisible();
+
+  await page.getByRole("link", { name: `← ${name}'s Timesheet` }).click();
+  const entry = page.getByRole("region", { name: /^Time entries, / }).getByRole("listitem");
+  await expect(entry.getByTitle(`Corrected: ${reason}`)).toBeVisible();
+  await expect(entry).toContainText(/Duration 0h 3[01]m/);
+  await expect(entry).toContainText(`Corrected: ${reason}`);
+});

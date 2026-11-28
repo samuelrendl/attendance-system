@@ -50,6 +50,12 @@ async function TimeEntry({
         <Link href={`/admin?week=${day}`} className="underline-offset-4 hover:underline">
           ← Register for that week
         </Link>
+        <Link
+          href={`/admin/timesheet/${entry.employee.id}?week=${day}`}
+          className="underline-offset-4 hover:underline"
+        >
+          ← {entry.employee.name}&apos;s Timesheet
+        </Link>
       </nav>
 
       <div className="flex flex-col gap-2">
