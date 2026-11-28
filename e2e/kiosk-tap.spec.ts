@@ -40,8 +40,9 @@ test("an Employee clocks in and out at an activated Kiosk", async ({ page }) => 
   await expect(confirmation(page)).toContainText("Clocked in");
   await expect(confirmation(page)).toContainText(new RegExp(`${name} at \\d\\d:\\d\\d`));
   await expect(confirmation(page)).toContainText("Worked today: 0h 00m");
-  // It returns to the name list by itself.
-  await expect(page.getByRole("button", { name })).toBeVisible({ timeout: 10_000 });
+  // It offers Undo with a countdown, then returns to the name list by itself.
+  await expect(page.getByRole("button", { name: /^Undo \d+s$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name })).toBeVisible({ timeout: 15_000 });
   await expect(confirmation(page)).toHaveCount(0);
 
   // The Admin sees them On site now.
@@ -82,4 +83,24 @@ test("a wrong PIN shows a plain error and records nothing", async ({ page }) => 
   await page.getByRole("button", { name: "Done" }).click();
   await tap(page, name, "1357");
   await expect(confirmation(page)).toContainText("Clocked out");
+});
+
+test("an Employee undoes an accidental Clock in", async ({ page }) => {
+  const name = uniqueName("Hedy");
+  await logInAsAdmin(page);
+  await addEmployee(page, name, "8642");
+  await activateThisDevice(page);
+
+  await tap(page, name, "8642");
+  await expect(confirmation(page)).toContainText("Clocked in");
+  await page.getByRole("button", { name: /^Undo/ }).click();
+
+  await expect(confirmation(page)).toContainText("Clock in undone");
+  await expect(confirmation(page)).toContainText(`${name} is not On site.`);
+  await expect(page.getByRole("button", { name })).toBeVisible({ timeout: 10_000 });
+
+  // The Admin doesn't see them On site now.
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: "On site now" })).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
 });

@@ -4,6 +4,7 @@ import { employeeManagement } from "./employees";
 import { kioskManagement } from "./kiosks";
 import { registerQueries } from "./register";
 import { kioskTaps } from "./tap";
+import { kioskUndo } from "./undo";
 import { onSiteSince } from "./time-rules";
 import * as schema from "./schema";
 
@@ -20,6 +21,8 @@ export type {
   RegisterRow,
 } from "./register";
 export type { KioskEmployee, TapInput, TapOutcome, TapResult, TappedEmployee } from "./tap";
+export type { UndoInput, UndoResult } from "./undo";
+export { UNDO_WINDOW_MS } from "./undo";
 export * from "./time-rules";
 
 /** Any Drizzle Postgres database with the Attendance schema: node-postgres in the app, PGlite in tests. */
@@ -48,6 +51,7 @@ export function createAttendance({ db, timeZone }: AttendanceOptions) {
     ...employeeManagement(db),
     ...kioskManagement(db),
     ...kioskTaps(db, timeZone),
+    ...kioskUndo(db),
     ...registerQueries(db, timeZone),
 
     /** Every Employee currently On site, earliest Clock in first. */

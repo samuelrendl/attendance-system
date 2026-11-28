@@ -3,6 +3,7 @@ import type { AttendanceDatabase } from "./index";
 import { isUuid } from "./ids";
 import { verifyPin } from "./pin";
 import { employee, timeEntry } from "./schema";
+import { undoHandle } from "./undo";
 import {
   addDays,
   minutesWorked,
@@ -36,8 +37,10 @@ export type TappedEmployee = { id: string; name: string };
  * that day's Time entries. For an overnight Clock out, that is the day it
  * started.
  *
- * Ticket 06 adds `{ outcome: "locked-out"; until: Date }`, and ticket 07 an
- * undo handle on both successes.
+ * Both successes also carry `undo`, the handle that lets the same Kiosk
+ * Undo the tap within 10 seconds (see `undo`).
+ *
+ * Ticket 06 adds `{ outcome: "locked-out"; until: Date }`.
  */
 export type TapResult =
   | {
@@ -48,6 +51,8 @@ export type TapResult =
       /** The Clock in or Clock out time: the tap's `now`. */
       at: Date;
       minutesToday: number;
+      /** Undoes this tap: pass it to `undo`. Opaque to the Kiosk. */
+      undo: string;
     }
   | { outcome: "wrong-pin"; employee: TappedEmployee }
   | { outcome: "unknown-employee" };
@@ -71,7 +76,7 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
      * Otherwise it clocks them in with a new Time entry, even if they have a
      * Missed clock-out, which is left for the Admin to correct.
      */
-    async tap({ employeeId, pin, now }: TapInput): Promise<TapResult> {
+    async tap({ employeeId, pin, kioskId, now }: TapInput): Promise<TapResult> {
       if (!isUuid(employeeId)) {
         return { outcome: "unknown-employee" };
       }
@@ -104,20 +109,16 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
           .orderBy(desc(timeEntry.clockIn))
           .limit(1);
 
-        let timeEntryId: string;
-        if (onSiteEntry) {
-          await tx
-            .update(timeEntry)
-            .set({ clockOut: now })
-            .where(eq(timeEntry.id, onSiteEntry.id));
-          timeEntryId = onSiteEntry.id;
-        } else {
-          const [started] = await tx
-            .insert(timeEntry)
-            .values({ employeeId, clockIn: now })
-            .returning({ id: timeEntry.id });
-          timeEntryId = started.id;
-        }
+        const [tapped] = onSiteEntry
+          ? await tx
+              .update(timeEntry)
+              .set({ clockOut: now, clockOutKioskId: kioskId })
+              .where(eq(timeEntry.id, onSiteEntry.id))
+              .returning({ id: timeEntry.id, version: timeEntry.version })
+          : await tx
+              .insert(timeEntry)
+              .values({ employeeId, clockIn: now, clockInKioskId: kioskId })
+              .returning({ id: timeEntry.id, version: timeEntry.version });
 
         const day = workplaceDay(onSiteEntry?.clockIn ?? now, timeZone);
         const dayEntries = await tx
@@ -134,9 +135,10 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
         return {
           outcome: onSiteEntry ? "clocked-out" : "clocked-in",
           employee: who,
-          timeEntryId,
+          timeEntryId: tapped.id,
           at: now,
           minutesToday: minutesWorked(dayEntries, now),
+          undo: undoHandle(tapped),
         } as const;
       });
     },
