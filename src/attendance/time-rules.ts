@@ -19,7 +19,10 @@ export type TimedEntry = { clockIn: Date; clockOut: Date | null; voidedAt?: Date
  */
 export type EntryState = "completed" | "on-site" | "missed-clock-out" | "voided";
 
-const MISSED_CLOCK_OUT_AFTER_MS = 16 * 60 * 60 * 1000;
+/** An open Time entry becomes a Missed clock-out once it has been open more than this many hours. */
+export const MISSED_CLOCK_OUT_AFTER_HOURS = 16;
+
+const MISSED_CLOCK_OUT_AFTER_MS = MISSED_CLOCK_OUT_AFTER_HOURS * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 
 /**
