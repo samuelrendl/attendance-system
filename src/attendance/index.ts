@@ -9,7 +9,7 @@ import * as schema from "./schema";
 const { employee, timeEntry } = schema;
 
 export { schema };
-export type { Employee, EmployeeProblem, EmployeeResult } from "./employees";
+export type { Employee, EmployeeProblem, EmployeeResult, Lockout } from "./employees";
 export type { ActivateKioskResult, Kiosk, KioskListing } from "./kiosks";
 export type { KioskEmployee, TapInput, TapOutcome, TapResult, TappedEmployee } from "./tap";
 export * from "./time-rules";

@@ -27,7 +27,10 @@ export type TappedEmployee = { id: string; name: string };
  *
  * - `clocked-in`: a new Time entry was started.
  * - `clocked-out`: the Employee's On site Time entry was closed.
- * - `wrong-pin`: nothing was recorded.
+ * - `wrong-pin`: nothing was recorded, and it counts towards a lockout.
+ * - `locked-out`: the Employee is locked out at every Kiosk `until` then,
+ *   after too many consecutive wrong PINs; nothing was recorded. While
+ *   locked out, the PIN isn't checked.
  * - `unknown-employee`: no active Employee has this id (it doesn't exist, or
  *   they are Deactivated); nothing was recorded and the PIN wasn't checked.
  *
@@ -36,8 +39,7 @@ export type TappedEmployee = { id: string; name: string };
  * that day's Time entries. For an overnight Clock out, that is the day it
  * started.
  *
- * Ticket 06 adds `{ outcome: "locked-out"; until: Date }`, and ticket 07 an
- * undo handle on both successes.
+ * Ticket 07 adds an undo handle on both successes.
  */
 export type TapResult =
   | {
@@ -50,9 +52,15 @@ export type TapResult =
       minutesToday: number;
     }
   | { outcome: "wrong-pin"; employee: TappedEmployee }
+  | { outcome: "locked-out"; employee: TappedEmployee; until: Date }
   | { outcome: "unknown-employee" };
 
 export type TapOutcome = TapResult["outcome"];
+
+/** This many consecutive wrong PINs lock an Employee out. */
+const WRONG_PINS_BEFORE_LOCKOUT = 5;
+/** How long a lockout lasts. */
+const LOCKOUT_MINUTES = 5;
 
 /** An active Employee as the Kiosk lists them. */
 export type KioskEmployee = {
@@ -79,7 +87,13 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
       // the same Employee (say, at two Kiosks) toggle one after the other.
       return db.transaction(async (tx) => {
         const [tapper] = await tx
-          .select({ id: employee.id, name: employee.name, pinHash: employee.pinHash })
+          .select({
+            id: employee.id,
+            name: employee.name,
+            pinHash: employee.pinHash,
+            wrongPinCount: employee.wrongPinCount,
+            lockedUntil: employee.lockedUntil,
+          })
           .from(employee)
           .where(and(eq(employee.id, employeeId), isNull(employee.deactivatedAt)))
           .for("update");
@@ -87,8 +101,24 @@ export function kioskTaps(db: AttendanceDatabase, timeZone: string) {
           return { outcome: "unknown-employee" } as const;
         }
         const who = { id: tapper.id, name: tapper.name };
+        if (tapper.lockedUntil && tapper.lockedUntil > now) {
+          return { outcome: "locked-out", employee: who, until: tapper.lockedUntil } as const;
+        }
         if (!(await verifyPin(pin, tapper.pinHash))) {
+          const wrongPinCount = tapper.wrongPinCount + 1;
+          if (wrongPinCount >= WRONG_PINS_BEFORE_LOCKOUT) {
+            const until = new Date(now.getTime() + LOCKOUT_MINUTES * 60_000);
+            await tx
+              .update(employee)
+              .set({ wrongPinCount: 0, lockedUntil: until })
+              .where(eq(employee.id, employeeId));
+            return { outcome: "locked-out", employee: who, until } as const;
+          }
+          await tx.update(employee).set({ wrongPinCount }).where(eq(employee.id, employeeId));
           return { outcome: "wrong-pin", employee: who } as const;
+        }
+        if (tapper.wrongPinCount > 0) {
+          await tx.update(employee).set({ wrongPinCount: 0 }).where(eq(employee.id, employeeId));
         }
 
         const [onSiteEntry] = await tx

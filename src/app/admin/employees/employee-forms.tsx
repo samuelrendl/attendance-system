@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   addEmployee,
+  clearLockout,
   deactivateEmployee,
   reactivateEmployee,
   renameEmployee,
@@ -100,6 +101,30 @@ export function DeactivationForm({
           disabled={pending}
         >
           {deactivated ? "Reactivate" : "Deactivate"}
+        </Button>
+      </FormFooter>
+    </form>
+  );
+}
+
+/** Ends an Employee's PIN lockout early, so they can tap at once. */
+export function ClearLockoutForm({ employeeId, name }: { employeeId: string; name: string }) {
+  const [state, formAction, pending] = useActionState(
+    clearLockout.bind(null, employeeId),
+    initialState,
+  );
+
+  return (
+    <form action={formAction}>
+      <FormFooter state={state}>
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          disabled={pending}
+          aria-label={`Clear lockout for ${name}`}
+        >
+          Clear lockout
         </Button>
       </FormFooter>
     </form>
