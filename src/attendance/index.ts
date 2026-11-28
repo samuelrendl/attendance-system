@@ -2,6 +2,7 @@ import { and, asc, eq, gte, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { employeeManagement } from "./employees";
 import { kioskManagement } from "./kiosks";
+import { registerQueries } from "./register";
 import { kioskTaps } from "./tap";
 import { onSiteSince } from "./time-rules";
 import * as schema from "./schema";
@@ -11,6 +12,13 @@ const { employee, timeEntry } = schema;
 export { schema };
 export type { Employee, EmployeeProblem, EmployeeResult } from "./employees";
 export type { ActivateKioskResult, Kiosk, KioskListing } from "./kiosks";
+export type {
+  Register,
+  RegisterCell,
+  RegisterEntry,
+  RegisterInput,
+  RegisterRow,
+} from "./register";
 export type { KioskEmployee, TapInput, TapOutcome, TapResult, TappedEmployee } from "./tap";
 export * from "./time-rules";
 
@@ -40,6 +48,7 @@ export function createAttendance({ db, timeZone }: AttendanceOptions) {
     ...employeeManagement(db),
     ...kioskManagement(db),
     ...kioskTaps(db, timeZone),
+    ...registerQueries(db, timeZone),
 
     /** Every Employee currently On site, earliest Clock in first. */
     async onSiteNow(now: Date): Promise<OnSiteEmployee[]> {

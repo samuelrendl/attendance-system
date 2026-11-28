@@ -96,6 +96,34 @@ export function addDays(day: WorkplaceDay, days: number): WorkplaceDay {
   return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
 }
 
+/** Whether a value is a real calendar date written as `YYYY-MM-DD`, e.g. a week asked for in a URL. */
+export function isWorkplaceDay(value: string): value is WorkplaceDay {
+  const match = DAY_PATTERN.exec(value);
+  if (!match) {
+    return false;
+  }
+  const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const asUtc = new Date(Date.UTC(year, month - 1, date));
+  return asUtc.getUTCMonth() === month - 1 && asUtc.getUTCDate() === date;
+}
+
+/**
+ * The Monday that starts the week a day belongs to. Weeks run Monday to
+ * Sunday in the workplace time zone, so a week runs from the start of its
+ * Monday to the start of the next Monday (see `startOfWorkplaceDay`).
+ */
+export function weekStart(day: WorkplaceDay): WorkplaceDay {
+  const [year, month, date] = parseDay(day);
+  const daysSinceMonday = (new Date(Date.UTC(year, month - 1, date)).getUTCDay() + 6) % 7;
+  return addDays(day, -daysSinceMonday);
+}
+
+/** The seven days, Monday to Sunday, of the week a day belongs to. */
+export function weekDays(day: WorkplaceDay): WorkplaceDay[] {
+  const monday = weekStart(day);
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
 /**
  * The first instant of a workplace day: midnight in the workplace time zone,
  * whatever its UTC offset that day. A day runs from its start to the next
@@ -158,8 +186,10 @@ function zonedParts(instant: Date, timeZone: string) {
   };
 }
 
+const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 function parseDay(day: WorkplaceDay): [number, number, number] {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const match = DAY_PATTERN.exec(day);
   if (!match) {
     throw new Error(`Not a workplace day (YYYY-MM-DD): "${day}"`);
   }

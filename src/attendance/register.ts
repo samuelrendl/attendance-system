@@ -1,0 +1,184 @@
+import { and, asc, gte, lt } from "drizzle-orm";
+import type { AttendanceDatabase } from "./index";
+import { employee, timeEntry } from "./schema";
+import {
+  addDays,
+  entryDay,
+  entryMinutes,
+  entryState,
+  startOfWorkplaceDay,
+  weekDays,
+  workplaceDay,
+  type EntryState,
+  type WorkplaceDay,
+} from "./time-rules";
+
+export type RegisterInput = {
+  /** Any day of the week to show. Leave it out for the week containing `now`. */
+  week?: WorkplaceDay;
+  now: Date;
+};
+
+/** All Employees' Time entries for one week, one row per Employee and one cell per day. */
+export type Register = {
+  week: {
+    /** Monday to Sunday, in the workplace time zone. */
+    days: WorkplaceDay[];
+    /** The Monday of the week before and after. */
+    previous: WorkplaceDay;
+    next: WorkplaceDay;
+  };
+  /** The workplace day `now` falls on (it may be outside this week). */
+  today: WorkplaceDay;
+  rows: RegisterRow[];
+};
+
+/**
+ * One Employee's week: every active Employee has a row, and a Deactivated
+ * Employee has one only in a week where they have a Time entry.
+ */
+export type RegisterRow = {
+  employee: { id: string; name: string; deactivated: boolean };
+  /** Seven cells, Monday to Sunday. */
+  cells: RegisterCell[];
+  /** The minutes worked in the week: the sum of the cells' minutes. */
+  totalMinutes: number;
+};
+
+/** One Employee's day in the Register. */
+export type RegisterCell = {
+  day: WorkplaceDay;
+  /** The day's Time entries, by Clock in. A Time entry belongs to the day of its Clock in. */
+  entries: RegisterEntry[];
+  /**
+   * From the earliest Clock in to the latest Clock out, or null when there
+   * are no Time entries. When the day's last Time entry is still open, the
+   * span ends `now` if the Employee is On site and `unknown` if it's a
+   * Missed clock-out.
+   */
+  span: { from: Date; to: Date | "now" | "unknown" } | null;
+  /**
+   * The minutes actually worked: completed Time entries' durations, plus the
+   * time since Clock in of an On site one. Gaps and Missed clock-outs count
+   * nothing. Always the sum of the entries' minutes.
+   */
+  minutes: number;
+  /** More than one Time entry that day: the cell shows a marker. */
+  severalEntries: boolean;
+  /** One of the day's Time entries is a Missed clock-out. */
+  hasMissedClockOut: boolean;
+};
+
+/** A Time entry as the Register shows it in a cell's detail. */
+export type RegisterEntry = {
+  id: string;
+  clockIn: Date;
+  clockOut: Date | null;
+  state: EntryState;
+  /** The whole minutes it counts for at `now` (see `entryMinutes`). */
+  minutes: number;
+};
+
+/** The Register query of the Attendance module. */
+export function registerQueries(db: AttendanceDatabase, timeZone: string) {
+  return {
+    /**
+     * The Register for the week containing `week` (or `now`), with the hours
+     * worked up to `now`.
+     */
+    async register({ week, now }: RegisterInput): Promise<Register> {
+      const today = workplaceDay(now, timeZone);
+      const days = weekDays(week ?? today);
+      const from = startOfWorkplaceDay(days[0], timeZone);
+      const until = startOfWorkplaceDay(addDays(days[0], 7), timeZone);
+
+      const [employees, entries] = await Promise.all([
+        db
+          .select({ id: employee.id, name: employee.name, deactivatedAt: employee.deactivatedAt })
+          .from(employee)
+          .orderBy(asc(employee.name), asc(employee.id)),
+        db
+          .select({
+            id: timeEntry.id,
+            employeeId: timeEntry.employeeId,
+            clockIn: timeEntry.clockIn,
+            clockOut: timeEntry.clockOut,
+          })
+          .from(timeEntry)
+          .where(and(gte(timeEntry.clockIn, from), lt(timeEntry.clockIn, until)))
+          .orderBy(asc(timeEntry.clockIn), asc(timeEntry.id)),
+      ]);
+
+      const rows = employees
+        .map((e): RegisterRow => {
+          const own = entries.filter((entry) => entry.employeeId === e.id);
+          const cells = days.map((day) =>
+            registerCell(
+              day,
+              own.filter((entry) => entryDay(entry, timeZone) === day),
+              now,
+            ),
+          );
+          return {
+            employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
+            cells,
+            totalMinutes: cells.reduce((total, cell) => total + cell.minutes, 0),
+          };
+        })
+        .filter(
+          (row) => !row.employee.deactivated || row.cells.some((cell) => cell.entries.length > 0),
+        );
+
+      return {
+        week: { days, previous: addDays(days[0], -7), next: addDays(days[0], 7) },
+        today,
+        rows,
+      };
+    },
+  };
+}
+
+/** Summarises one Employee's Time entries for one day (given by Clock in, earliest first). */
+function registerCell(
+  day: WorkplaceDay,
+  dayEntries: { id: string; clockIn: Date; clockOut: Date | null }[],
+  now: Date,
+): RegisterCell {
+  const entries = dayEntries.map(
+    ({ id, clockIn, clockOut }): RegisterEntry => ({
+      id,
+      clockIn,
+      clockOut,
+      state: entryState({ clockIn, clockOut }, now),
+      minutes: entryMinutes({ clockIn, clockOut }, now),
+    }),
+  );
+  return {
+    day,
+    entries,
+    span: span(entries),
+    minutes: entries.reduce((total, entry) => total + entry.minutes, 0),
+    severalEntries: entries.length > 1,
+    hasMissedClockOut: entries.some((entry) => entry.state === "missed-clock-out"),
+  };
+}
+
+function span(entries: RegisterEntry[]): RegisterCell["span"] {
+  if (entries.length === 0) {
+    return null;
+  }
+  const from = entries[0].clockIn;
+  const last = entries[entries.length - 1];
+  switch (last.state) {
+    case "on-site":
+      return { from, to: "now" };
+    case "missed-clock-out":
+      return { from, to: "unknown" };
+    case "completed": {
+      const latestClockOut = Math.max(
+        ...entries.flatMap((entry) => (entry.clockOut ? [entry.clockOut.getTime()] : [])),
+      );
+      return { from, to: new Date(latestClockOut) };
+    }
+  }
+}
