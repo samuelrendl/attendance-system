@@ -1,3 +1,6 @@
+/* UI SDK (only the Kiosk name picker, ADR-0002) puts its few behavior styles in this layer; declaring it first lets ours win. */
+@layer ui-sdk;
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
