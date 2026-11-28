@@ -167,16 +167,17 @@ Forgotten Clock outs don't produce absurd 24-hour Time entries. After 16 hours a
 - **Day and week.**
   - A Time entry belongs to the calendar day of its Clock in in the workplace time zone, even if it ends after midnight.
   - Weeks run Monday to Sunday.
-  - Durations are exact to the minute, with no rounding.
+  - Durations are exact: hours today, a Register cell's hours, the weekly Total and the Timesheet total add up the exact durations of their Time entries and round down to the whole minute once, at the end (two entries of 29m 40s make 59 minutes, not 58). Each Time entry on its own shows its whole minutes, rounded down. Nothing is ever rounded up.
 - **Register cell.** For each Employee and day, over that day's non-voided Time entries:
   - The span runs from the earliest Clock in to the latest Clock out.
   - If the last entry is open, the span shows **now** when the Employee is On site and **unknown** when it's a Missed clock-out.
   - **Hours** are the sum of completed entries' durations, plus `now − Clock in` for an On site entry. A Missed clock-out contributes nothing.
   - The cell also carries the number of entries, and flags for "has a Missed clock-out" and "has a Corrected entry".
-- **Register rows.** All active Employees, plus Deactivated Employees with at least one Time entry in the week. Each row has a weekly Total.
+- **Register rows.** All active Employees, plus Deactivated Employees with at least one non-voided Time entry in the week. Each row has a weekly Total.
 - **Corrections.**
   - Every Correction needs a non-empty reason and records the Admin, the time, the kind (change, add or void), and the Time entry's state before and after.
   - Corrections may not produce a Clock out at or before its Clock in, or overlapping non-voided Time entries for the same Employee.
+  - Corrections may not set a Clock in or a Clock out in the future (after `now`), whether they change a Time entry's times or add one.
   - A voided Time entry can't be corrected again.
   - Changing times on a Missed clock-out is how the Admin closes it.
 - **Deactivation.**

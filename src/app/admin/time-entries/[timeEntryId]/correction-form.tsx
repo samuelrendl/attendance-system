@@ -1,0 +1,58 @@
+"use client";
+
+import { useActionState, useId } from "react";
+import { Button } from "@/components/ui/button";
+import { TimesFields } from "../times-fields";
+import { correctTimes } from "./actions";
+import type { CorrectionFormState } from "./correction-state";
+
+const initialState: CorrectionFormState = {};
+
+/**
+ * Changes a Time entry's Clock in and/or Clock out, with a reason. The times
+ * are `datetime-local` values in the workplace time zone, e.g.
+ * "2026-11-23T17:30"; `clockOut` is empty while the Time entry is open.
+ */
+export function CorrectionForm({
+  timeEntryId,
+  clockIn,
+  clockOut,
+}: {
+  timeEntryId: string;
+  clockIn: string;
+  clockOut: string;
+}) {
+  const [state, formAction, pending] = useActionState(
+    correctTimes.bind(null, timeEntryId),
+    initialState,
+  );
+  const id = useId();
+  const errors = state.errors ?? {};
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="clockInWas" value={clockIn} />
+      <input type="hidden" name="clockOutWas" value={clockOut} />
+      <TimesFields
+        id={id}
+        clockIn={clockIn}
+        clockOut={clockOut}
+        clockOutHint={clockOut ? undefined : "Open: set a Clock out to close it."}
+        clockOutRequired={clockOut !== ""}
+        state={state}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : "Save Correction"}
+        </Button>
+        <p aria-live="polite" className="text-sm">
+          {errors.form ? (
+            <span className="text-destructive">{errors.form}</span>
+          ) : (
+            <span className="text-muted-foreground">{state.message}</span>
+          )}
+        </p>
+      </div>
+    </form>
+  );
+}

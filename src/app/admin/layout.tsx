@@ -11,7 +11,8 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-6 py-3">
           <nav className="flex items-center gap-4 text-sm">
             <span className="font-heading font-semibold">Attendance</span>
-            <Link href="/admin">On site now</Link>
+            <Link href="/admin">Register</Link>
+            <Link href="/admin/needs-correction">Needs correction</Link>
             <Link href="/admin/employees">Employees</Link>
             <Link href="/admin/kiosks">Kiosks</Link>
           </nav>

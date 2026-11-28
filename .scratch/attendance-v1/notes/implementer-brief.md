@@ -29,6 +29,12 @@ Never use ports 5432 or 3000. For ticket NN, use database port `55NN` and app po
 `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5505/postgres`, `pnpm db:migrate`, `pnpm build`, `PORT=3105 pnpm test:e2e`.
 Stop any servers you started before you finish.
 
+**Prefer a real Postgres for E2E.** The PGlite socket server is flaky when several connections hit it at once (`bind message supplies 1 parameters, but prepared statement requires 2`), which fails E2E tests at random. Use Docker instead, named after your ticket, and remove it when you're done:
+`docker run -d --name attNN-pg -e POSTGRES_PASSWORD=postgres -p 55NN:5432 postgres:18-alpine`, with `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55NN/postgres`.
+If Docker isn't running, stay on PGlite but run Playwright with `--workers=1`, and say so in your report.
+
+**Kiosk E2E selectors:** the name picker (ticket 08) is a `listbox` of `option`s. Use `page.getByRole("option", { name: "<Name>" })`, and match the name as a substring, because an On site Employee's name ends in ", on site".
+
 **On Windows, stopping a background task does NOT kill its child `node` processes.** Playwright then silently reuses a stale `next start` with an old database, and tests fail for no visible reason. Before each E2E run, and again when you finish, kill whatever listens on your two ports, e.g. in PowerShell:
 `Get-NetTCPConnection -LocalPort 3105,5505 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`
 

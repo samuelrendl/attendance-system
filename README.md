@@ -75,6 +75,8 @@ To make a device a Kiosk, log in to the admin area on that device, open **Kiosks
 
 On an activated Kiosk, an Employee taps their name, enters their PIN, and is clocked in or out: out if they are On site, in otherwise. The confirmation shows which, the time, and the hours worked today, then the Kiosk returns to the names. An open Time entry more than 16 hours old is a Missed clock-out: it no longer counts as On site, and the Employee's next tap clocks them in afresh. **On site now** in the admin area lists who is On site.
 
+After 5 wrong PINs in a row, an Employee is locked out at every Kiosk for 5 minutes. The Kiosk says until when, and refuses even the right PIN until then. A right PIN before the 5th wrong one starts the count again. **Employees** in the admin area shows who is locked out, with a button to clear it early; setting a new PIN or reactivating an Employee clears it too.
+
 ## Employees
 
 The Admin adds, renames, re-PINs, Deactivates and reactivates Employees under **Employees** in the admin area. A PIN is exactly 4 digits, may be shared by several Employees, and is stored only as a scrypt hash, so it can be reset but never shown. A Deactivated Employee stays in the list, marked, and keeps their Time entries.

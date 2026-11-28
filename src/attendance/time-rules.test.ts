@@ -6,8 +6,13 @@ import {
   entryState,
   minutesWorked,
   minutesWorkedOn,
+  sameWeek,
   startOfWorkplaceDay,
   workplaceDay,
+  weekDays,
+  weekStart,
+  isWorkplaceDay,
+  workplaceDateTime,
 } from "./time-rules";
 
 const utc = (iso: string) => new Date(`${iso}Z`);
@@ -27,6 +32,18 @@ describe("Missed clock-out (the 16-hour rule)", () => {
   test("a Time entry with a Clock out is completed, however long it was", () => {
     const long = { clockIn: utc("2026-11-23T08:00:00"), clockOut: utc("2026-11-24T08:00:00") };
     expect(entryState(long, utc("2026-11-25T00:00:00"))).toBe("completed");
+  });
+
+  test("a Voided Time entry is Voided, open or not: neither On site nor a Missed clock-out, and it counts nothing", () => {
+    const voidedAt = utc("2026-11-23T08:05:00");
+    const voidedOpen = { clockIn: utc("2026-11-23T08:00:00"), clockOut: null, voidedAt };
+    const voidedCompleted = { ...voidedOpen, clockOut: utc("2026-11-23T09:00:00") };
+
+    for (const now of [utc("2026-11-23T10:00:00"), utc("2026-11-25T00:00:00")]) {
+      expect(entryState(voidedOpen, now)).toBe("voided");
+      expect(entryState(voidedCompleted, now)).toBe("voided");
+      expect(minutesWorked([voidedOpen, voidedCompleted], now)).toBe(0);
+    }
   });
 });
 
@@ -102,5 +119,64 @@ describe("Workplace day", () => {
   test("days count on across month and year ends", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});
+
+describe("Workplace week", () => {
+  test("runs Monday to Sunday", () => {
+    expect(weekDays("2026-11-25")).toEqual([
+      "2026-11-23",
+      "2026-11-24",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+      "2026-11-29",
+    ]);
+  });
+
+  test("starts on the Monday on or before a day", () => {
+    expect(weekStart("2026-11-23")).toBe("2026-11-23");
+    expect(weekStart("2026-11-29")).toBe("2026-11-23");
+    expect(weekStart("2026-11-30")).toBe("2026-11-30");
+    expect(weekStart("2027-01-01")).toBe("2026-12-28");
+  });
+
+  test("two days are in the same week when they share its Monday", () => {
+    expect(sameWeek("2026-11-23", "2026-11-29")).toBe(true);
+    expect(sameWeek("2026-11-29", "2026-11-30")).toBe(false);
+    expect(sameWeek("2026-12-31", "2027-01-03")).toBe(true);
+  });
+});
+
+describe("Reading a workplace day", () => {
+  test("accepts a real calendar date as YYYY-MM-DD", () => {
+    expect(isWorkplaceDay("2026-11-23")).toBe(true);
+    expect(isWorkplaceDay("2028-02-29")).toBe(true);
+  });
+
+  test("refuses anything else", () => {
+    for (const value of ["", "2026-11-31", "2027-02-29", "2026-13-01", "2026-1-5", "23/11/2026", "2026-11-23T00:00"]) {
+      expect(isWorkplaceDay(value), value).toBe(false);
+    }
+  });
+});
+
+describe("Reading a workplace date and time", () => {
+  test("a wall-clock time is read in the workplace time zone, whatever the season", () => {
+    expect(workplaceDateTime("2026-11-23T17:30", "Europe/London")).toEqual(utc("2026-11-23T17:30:00"));
+    expect(workplaceDateTime("2026-07-01T09:00", "Europe/London")).toEqual(utc("2026-07-01T08:00:00"));
+    expect(workplaceDateTime("2026-11-23T09:00", "America/New_York")).toEqual(utc("2026-11-23T14:00:00"));
+  });
+
+  test("a time skipped when the clocks go forward reads as the hour after", () => {
+    // 01:30 doesn't exist in London on 29 March 2026; 02:30 BST is 01:30 UTC.
+    expect(workplaceDateTime("2026-03-29T01:30", "Europe/London")).toEqual(utc("2026-03-29T01:30:00"));
+  });
+
+  test("anything else isn't a date and time", () => {
+    for (const value of ["", "2026-11-23", "2026-11-23 17:30", "2026-02-30T09:00", "2026-11-23T24:00", "2026-11-23T09:60"]) {
+      expect(workplaceDateTime(value, "Europe/London"), value).toBeNull();
+    }
   });
 });

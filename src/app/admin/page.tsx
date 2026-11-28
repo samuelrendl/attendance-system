@@ -1,53 +1,128 @@
+import { cn } from "cn";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { formatDay, formatDuration, formatWeek } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
+import { EmployeeStatus } from "./employees/employee-status";
+import { OnSiteNow } from "./on-site-now";
+import { RegisterCell } from "./register-cell";
+import { dayParam } from "./search-params";
+import { cellView } from "./register-view";
+import { WeekNav } from "./week-nav";
 
 export const metadata: Metadata = {
-  title: "On site now · Attendance",
+  title: "Register · Attendance",
 };
 
-export default function AdminPage() {
+// The Admin's landing page: the Register for a week (`?week=YYYY-MM-DD`, any
+// day of it; the current week without one), then who is On site now.
+export default function RegisterPage({ searchParams }: PageProps<"/admin">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-2xl font-semibold">On site now</h1>
-      <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
-        <OnSiteNow />
-      </Suspense>
+    <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 p-6">
+      <AutoRefresh />
+      <section aria-labelledby="register" className="flex flex-col gap-4">
+        <h1 id="register" className="font-heading text-2xl font-semibold">
+          Register
+        </h1>
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <Register searchParams={searchParams} />
+        </Suspense>
+      </section>
+      <section aria-labelledby="on-site-now" className="flex flex-col gap-4">
+        <h2 id="on-site-now" className="font-heading text-lg font-medium">
+          On site now
+        </h2>
+        <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
+          <OnSiteNow />
+        </Suspense>
+      </section>
     </main>
   );
 }
 
-async function OnSiteNow() {
+async function Register({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   await connection();
   await requireAdmin();
+  const { week } = await searchParams;
   const { attendance, workplaceTimeZone } = getServer();
-  const onSite = await attendance.onSiteNow(new Date());
-
-  if (onSite.length === 0) {
-    return <p className="text-muted-foreground">Nobody is on site.</p>;
-  }
-
-  const time = new Intl.DateTimeFormat("en-GB", {
-    timeZone: workplaceTimeZone,
-    hour: "2-digit",
-    minute: "2-digit",
+  const register = await attendance.register({
+    week: dayParam(week),
+    now: new Date(),
   });
+  const { days } = register.week;
 
   return (
-    <ul aria-label="On site now" className="divide-y rounded-lg border">
-      {onSite.map((employee) => (
-        <li
-          key={employee.employeeId}
-          className="flex items-center justify-between px-4 py-3"
-        >
-          <span className="font-medium">{employee.name}</span>
-          <span className="text-muted-foreground tabular-nums">
-            Clocked in {time.format(employee.clockIn)}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <WeekNav path="/admin" week={register.week} today={register.today} />
+
+      {register.rows.length === 0 ? (
+        <p className="text-muted-foreground">No Employees yet.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full border-collapse text-sm">
+            <caption className="sr-only">Register for {formatWeek(days[0])}</caption>
+            <thead className="border-b bg-muted/40 text-left">
+              <tr>
+                <th scope="col" className="px-3 py-2 font-medium">
+                  Employee
+                </th>
+                {days.map((day) => (
+                  <th
+                    key={day}
+                    scope="col"
+                    aria-current={day === register.today ? "date" : undefined}
+                    className={cn(
+                      "px-2 py-2 font-medium whitespace-nowrap",
+                      day === register.today && "bg-muted",
+                    )}
+                  >
+                    {formatDay(day)}
+                  </th>
+                ))}
+                <th scope="col" className="px-3 py-2 text-right font-medium">
+                  Total
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {register.rows.map((row) => (
+                <tr key={row.employee.id}>
+                  <th scope="row" className="px-3 py-2 text-left font-medium">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/admin/timesheet/${row.employee.id}?week=${days[0]}`}
+                        title={`${row.employee.name}'s Timesheet`}
+                        className={cn(
+                          "underline-offset-4 hover:underline",
+                          row.employee.deactivated && "text-muted-foreground",
+                        )}
+                      >
+                        {row.employee.name}
+                      </Link>
+                      {row.employee.deactivated && <EmployeeStatus deactivated />}
+                    </span>
+                  </th>
+                  {row.cells.map((cell) => (
+                    <td
+                      key={cell.day}
+                      className={cn("p-1 align-top", cell.day === register.today && "bg-muted/40")}
+                    >
+                      <RegisterCell cell={cellView(cell, row.employee, workplaceTimeZone)} />
+                    </td>
+                  ))}
+                  <td className="px-3 py-2 text-right font-medium tabular-nums whitespace-nowrap">
+                    {formatDuration(row.totalMinutes)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }

@@ -1,17 +1,46 @@
 import { and, asc, eq, gte, isNull } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { corrections } from "./corrections";
 import { employeeManagement } from "./employees";
 import { kioskManagement } from "./kiosks";
+import { registerQueries } from "./register";
 import { kioskTaps } from "./tap";
+import { timesheetQueries } from "./timesheet";
+import { kioskUndo } from "./undo";
 import { onSiteSince } from "./time-rules";
 import * as schema from "./schema";
 
 const { employee, timeEntry } = schema;
 
 export { schema };
-export type { Employee, EmployeeProblem, EmployeeResult } from "./employees";
+export type {
+  AddTimeEntryInput,
+  AddTimeEntryResult,
+  ChangeTimesInput,
+  Correction,
+  CorrectionAdmin,
+  CorrectionHistory,
+  CorrectionKind,
+  CorrectionMarker,
+  CorrectionProblem,
+  CorrectionResult,
+  MissedClockOut,
+  TimeEntrySnapshot,
+  VoidTimeEntryInput,
+} from "./corrections";
+export type { Employee, EmployeeProblem, EmployeeResult, Lockout } from "./employees";
 export type { ActivateKioskResult, Kiosk, KioskListing } from "./kiosks";
+export type {
+  Register,
+  RegisterCell,
+  RegisterEntry,
+  RegisterInput,
+  RegisterRow,
+} from "./register";
+export type { Timesheet, TimesheetInput } from "./timesheet";
 export type { KioskEmployee, TapInput, TapOutcome, TapResult, TappedEmployee } from "./tap";
+export type { UndoInput, UndoResult } from "./undo";
+export { UNDO_WINDOW_MS } from "./undo";
 export * from "./time-rules";
 
 /** Any Drizzle Postgres database with the Attendance schema: node-postgres in the app, PGlite in tests. */
@@ -40,6 +69,10 @@ export function createAttendance({ db, timeZone }: AttendanceOptions) {
     ...employeeManagement(db),
     ...kioskManagement(db),
     ...kioskTaps(db, timeZone),
+    ...kioskUndo(db),
+    ...registerQueries(db, timeZone),
+    ...timesheetQueries(db, timeZone),
+    ...corrections(db),
 
     /** Every Employee currently On site, earliest Clock in first. */
     async onSiteNow(now: Date): Promise<OnSiteEmployee[]> {
@@ -54,6 +87,7 @@ export function createAttendance({ db, timeZone }: AttendanceOptions) {
         .where(
           and(
             isNull(timeEntry.clockOut),
+            isNull(timeEntry.voidedAt),
             gte(timeEntry.clockIn, onSiteSince(now)),
           ),
         )
