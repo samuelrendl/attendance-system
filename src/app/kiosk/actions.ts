@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { UNDO_WINDOW_MS, type UndoResult } from "@/attendance";
 import { getServer } from "@/server/attendance";
 import { currentKiosk } from "@/server/kiosk-device";
-import { formatDuration, formatTime } from "@/lib/format";
+import { formatDuration, formatEndTime, formatTime } from "@/lib/format";
 
 /**
  * What the Kiosk shows after a tap, ready to display: the Attendance
@@ -25,6 +25,11 @@ export type KioskTapView =
       undoForMs: number;
     }
   | { outcome: "wrong-pin" }
+  | {
+      outcome: "locked-out";
+      /** When the lockout ends, e.g. "09:05", rounded up to the minute. */
+      until: string;
+    }
   | { outcome: "unknown-employee" }
   | { outcome: "not-a-kiosk" };
 
@@ -54,6 +59,11 @@ export async function tapAtKiosk(employeeId: string, pin: string): Promise<Kiosk
         hoursToday: formatDuration(result.minutesToday),
         undo: result.undo,
         undoForMs: UNDO_WINDOW_MS,
+      };
+    case "locked-out":
+      return {
+        outcome: result.outcome,
+        until: formatEndTime(result.until, workplaceTimeZone),
       };
     case "wrong-pin":
     case "unknown-employee":

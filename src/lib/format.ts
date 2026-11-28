@@ -47,3 +47,12 @@ export function formatWeek(monday: string): string {
 function calendarDate(day: string): Date {
   return new Date(`${day}T00:00:00Z`);
 }
+
+/**
+ * When something ends (e.g. a PIN lockout), as a 24-hour time rounded up to
+ * the minute: one ending at 09:05:40 reads "09:06", so it is never still
+ * going at the time shown.
+ */
+export function formatEndTime(instant: Date, timeZone: string): string {
+  return formatTime(new Date(Math.ceil(instant.getTime() / 60_000) * 60_000), timeZone);
+}

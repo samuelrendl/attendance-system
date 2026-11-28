@@ -81,6 +81,16 @@ export async function reactivateEmployee(
   return {};
 }
 
+export async function clearLockout(employeeId: string): Promise<EmployeeFormState> {
+  await requireAdmin();
+  const result = await getServer().attendance.clearLockout(employeeId);
+  if (!result.ok) {
+    return { errors: problemsToErrors(result.problems) };
+  }
+  refreshEmployees();
+  return {};
+}
+
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value : "";

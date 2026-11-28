@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatDay, formatDuration, formatTime, formatWeek } from "./format";
+import { formatDay, formatDuration, formatEndTime, formatTime, formatWeek } from "./format";
 
 describe("formatDuration", () => {
   test("shows hours and minutes", () => {
@@ -30,5 +30,16 @@ describe("formatWeek", () => {
     expect(formatWeek("2026-11-23")).toBe("23–29 Nov 2026");
     expect(formatWeek("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
     expect(formatWeek("2026-12-28")).toBe("28 Dec 2026 – 3 Jan 2027");
+  });
+});
+
+describe("formatEndTime", () => {
+  test("rounds up to the next minute, so it isn't still going at the time shown", () => {
+    expect(formatEndTime(new Date("2026-11-23T09:05:40Z"), "Europe/London")).toBe("09:06");
+    expect(formatEndTime(new Date("2026-11-23T09:05:00.001Z"), "Europe/London")).toBe("09:06");
+  });
+
+  test("keeps a time that is already on the minute", () => {
+    expect(formatEndTime(new Date("2026-11-23T09:05:00Z"), "Europe/London")).toBe("09:05");
   });
 });
