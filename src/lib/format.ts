@@ -1,7 +1,7 @@
 // How times and durations read on screen, shared by the Kiosk and the admin
 // area. Formatting only: the Attendance module decides what the numbers are.
 
-import { workplaceDay } from "../attendance/time-rules";
+import { addDays, workplaceDay } from "@/attendance";
 
 /** Minutes worked as hours and minutes, e.g. 465 → "7h 45m". */
 export function formatDuration(minutes: number): string {
@@ -33,15 +33,13 @@ export function formatDay(day: string): string {
 
 /** The week starting on this Monday (`YYYY-MM-DD`), e.g. "23–29 Nov 2026". */
 export function formatWeek(monday: string): string {
-  const start = calendarDate(monday);
-  const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000);
   return new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
     day: "numeric",
     month: "short",
     year: "numeric",
   })
-    .formatRange(start, end)
+    .formatRange(calendarDate(monday), calendarDate(addDays(monday, 6)))
     .replace(/\s+/g, " ");
 }
 

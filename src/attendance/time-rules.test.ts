@@ -6,6 +6,7 @@ import {
   entryState,
   minutesWorked,
   minutesWorkedOn,
+  sameWeek,
   startOfWorkplaceDay,
   workplaceDay,
   weekDays,
@@ -139,6 +140,12 @@ describe("Workplace week", () => {
     expect(weekStart("2026-11-29")).toBe("2026-11-23");
     expect(weekStart("2026-11-30")).toBe("2026-11-30");
     expect(weekStart("2027-01-01")).toBe("2026-12-28");
+  });
+
+  test("two days are in the same week when they share its Monday", () => {
+    expect(sameWeek("2026-11-23", "2026-11-29")).toBe(true);
+    expect(sameWeek("2026-11-29", "2026-11-30")).toBe(false);
+    expect(sameWeek("2026-12-31", "2027-01-03")).toBe(true);
   });
 });
 

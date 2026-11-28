@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sameWeek } from "@/attendance";
 import { buttonVariants } from "@/components/ui/button";
 import { formatWeek } from "@/lib/format";
 
@@ -16,7 +17,7 @@ export function WeekNav({
   week: { days: string[]; previous: string; next: string };
   today: string;
 }) {
-  const isThisWeek = week.days.includes(today);
+  const isThisWeek = sameWeek(week.days[0], today);
   return (
     <nav aria-label="Weeks" className="flex flex-wrap items-center gap-2">
       <p className="mr-auto font-medium tabular-nums">{formatWeek(week.days[0])}</p>

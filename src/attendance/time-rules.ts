@@ -119,6 +119,11 @@ export function weekStart(day: WorkplaceDay): WorkplaceDay {
   return addDays(day, -daysSinceMonday);
 }
 
+/** Whether two days are in the same week (Monday to Sunday), e.g. whether today is in the week shown. */
+export function sameWeek(a: WorkplaceDay, b: WorkplaceDay): boolean {
+  return weekStart(a) === weekStart(b);
+}
+
 /** The seven days, Monday to Sunday, of the week a day belongs to. */
 export function weekDays(day: WorkplaceDay): WorkplaceDay[] {
   const monday = weekStart(day);

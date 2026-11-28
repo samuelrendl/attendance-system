@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { isWorkplaceDay, type Timesheet } from "@/attendance";
+import { isWorkplaceDay, sameWeek, type Timesheet } from "@/attendance";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDay, formatDuration, formatWeek } from "@/lib/format";
@@ -93,7 +93,7 @@ async function EmployeeTimesheet({
         // Today when it's in this week, otherwise the week's Monday.
         href={addTimeEntryHref(
           employee.id,
-          timesheet.week.days.includes(timesheet.today) ? timesheet.today : monday,
+          sameWeek(timesheet.today, monday) ? timesheet.today : monday,
         )}
         className={buttonVariants({ variant: "outline", className: "self-start" })}
       >
