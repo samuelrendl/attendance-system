@@ -47,14 +47,14 @@ test("an Employee's name in the Register opens their Timesheet, which moves betw
 
   await page.goto("/admin");
   const registerTotal = await registerRow(page, name).getByRole("cell").last().textContent();
-  await registerRow(page, name).getByRole("link", { name }).click();
+  await registerRow(page, name).getByRole("link", { name, exact: true }).click();
 
   await expect(page).toHaveURL(/\/admin\/timesheet\/[0-9a-f-]{36}\?week=\d{4}-\d\d-\d\d$/);
   await expect(page.getByRole("heading", { name: `Timesheet: ${name}`, level: 1 })).toBeVisible();
   const entry = timesheetWeek(page).getByRole("listitem");
   await expect(entry).toHaveCount(1);
   await expect(entry).toContainText(
-    /^\w{3} \d{1,2} \w{3}, Clock in \d\d:\d\d – Clock out \d\d:\d\dDuration 0h 00mCorrect$/,
+    /^\w{3} \d{1,2} \w{3}, Clock in \d\d:\d\d – Clock out \d\d:\d\dDuration 0h 00mCorrectVoid$/,
   );
   await expect(timesheetTotal(page)).toHaveText(registerTotal!);
   const thisWeek = page.url();

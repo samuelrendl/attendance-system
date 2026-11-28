@@ -60,7 +60,7 @@ test("the Admin corrects a Time entry from the Register with a reason, and the m
   const clockOut = page.getByLabel("Clock out", { exact: true });
   const clockedIn = await clockIn.inputValue();
   await clockOut.fill(moveBy(clockedIn, -30));
-  await page.getByLabel("Reason").fill(reason);
+  await page.getByLabel("Reason", { exact: true }).fill(reason);
   await page.getByRole("button", { name: "Save Correction" }).click();
   await expect(page.getByText("The Clock out must be after the Clock in.")).toBeVisible();
   await expect(page.getByText("Not corrected yet.")).toBeVisible();
@@ -68,7 +68,7 @@ test("the Admin corrects a Time entry from the Register with a reason, and the m
   // An hour earlier Clock in, with the reason, is saved and shows in the history.
   await clockIn.fill(moveBy(clockedIn, -60));
   await clockOut.fill(await page.locator('input[name="clockOutWas"]').inputValue());
-  await page.getByLabel("Reason").fill(reason);
+  await page.getByLabel("Reason", { exact: true }).fill(reason);
   await page.getByRole("button", { name: "Save Correction" }).click();
   await expect(page.getByText("Correction saved.")).toBeVisible();
   const history = page.getByRole("list", { name: "Correction history" });
@@ -105,14 +105,14 @@ test("the Admin corrects a Time entry from the Timesheet, which then shows the m
   await clockInAndOut(page, name, "2468");
 
   await page.goto("/admin");
-  await registerRow(page, name).getByRole("link", { name }).click();
+  await registerRow(page, name).getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name: `Timesheet: ${name}`, level: 1 })).toBeVisible();
   const timesheet = page.getByRole("region", { name: /^Time entries, / });
   await timesheet.getByRole("link", { name: /^Correct the Time entry from \w{3} \d{1,2} \w{3}, / }).click();
 
   const clockIn = page.getByLabel("Clock in", { exact: true });
   await clockIn.fill(moveBy(await clockIn.inputValue(), -30));
-  await page.getByLabel("Reason").fill(reason);
+  await page.getByLabel("Reason", { exact: true }).fill(reason);
   await page.getByRole("button", { name: "Save Correction" }).click();
   await expect(page.getByText("Correction saved.")).toBeVisible();
 

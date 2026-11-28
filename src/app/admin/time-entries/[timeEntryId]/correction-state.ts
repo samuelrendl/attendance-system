@@ -1,6 +1,6 @@
 import type { CorrectionProblem } from "@/attendance";
 
-/** What the Correction form shows after a submit. */
+/** What a Correction form that sets times (changing them, or adding a Time entry) shows after a submit. */
 export type CorrectionFormState = {
   /** What was entered, to show again after a refused submit. */
   values?: { clockIn: string; clockOut: string; reason: string };
@@ -10,6 +10,12 @@ export type CorrectionFormState = {
 };
 
 type Errors = NonNullable<CorrectionFormState["errors"]>;
+
+/** What the void form shows after a refused submit. A Voided Time entry has no form left to show. */
+export type VoidFormState = {
+  reason?: string;
+  errors?: Pick<Errors, "reason" | "form">;
+};
 
 /** The Attendance module's reasons for refusing a Correction, as form messages. */
 export function problemsToErrors(problems: CorrectionProblem[]): Errors {
@@ -33,6 +39,9 @@ export function problemsToErrors(problems: CorrectionProblem[]): Errors {
         break;
       case "time-entry-voided":
         errors.form = "This Time entry is Voided, so it can't be corrected.";
+        break;
+      case "employee-not-found":
+        errors.form = "This Employee doesn't exist.";
         break;
     }
   }

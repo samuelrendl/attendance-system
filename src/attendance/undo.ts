@@ -1,4 +1,4 @@
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import type { AttendanceDatabase } from "./index";
 import { isUuid } from "./ids";
 import { employee, timeEntry } from "./schema";
@@ -103,7 +103,8 @@ export function kioskUndo(db: AttendanceDatabase) {
           await tx.delete(timeEntry).where(eq(timeEntry.id, tap.id));
         } else {
           // Reopening is only safe while no later Time entry exists: it would
-          // overlap it, or leave the Employee with two open Time entries.
+          // overlap it, or leave the Employee with two open Time entries. A
+          // Voided one doesn't count.
           const [later] = await tx
             .select({ id: timeEntry.id })
             .from(timeEntry)
@@ -111,6 +112,7 @@ export function kioskUndo(db: AttendanceDatabase) {
               and(
                 eq(timeEntry.employeeId, owner.employeeId),
                 ne(timeEntry.id, tap.id),
+                isNull(timeEntry.voidedAt),
                 gt(timeEntry.clockIn, entry.clockIn),
               ),
             )

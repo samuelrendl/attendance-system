@@ -14,6 +14,8 @@ const { employee, timeEntry } = schema;
 
 export { schema };
 export type {
+  AddTimeEntryInput,
+  AddTimeEntryResult,
   ChangeTimesInput,
   Correction,
   CorrectionAdmin,
@@ -24,6 +26,7 @@ export type {
   CorrectionResult,
   MissedClockOut,
   TimeEntryState,
+  VoidTimeEntryInput,
 } from "./corrections";
 export type { Employee, EmployeeProblem, EmployeeResult, Lockout } from "./employees";
 export type { ActivateKioskResult, Kiosk, KioskListing } from "./kiosks";
@@ -84,6 +87,7 @@ export function createAttendance({ db, timeZone }: AttendanceOptions) {
         .where(
           and(
             isNull(timeEntry.clockOut),
+            isNull(timeEntry.voidedAt),
             gte(timeEntry.clockIn, onSiteSince(now)),
           ),
         )

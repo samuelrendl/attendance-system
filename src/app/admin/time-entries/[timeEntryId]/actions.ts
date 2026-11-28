@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { workplaceDateTime } from "@/attendance";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
-import { problemsToErrors, type CorrectionFormState } from "./correction-state";
+import { problemsToErrors, type CorrectionFormState, type VoidFormState } from "./correction-state";
 
 /**
  * Changes a Time entry's times. The form sends each time as a `datetime-local`
@@ -52,6 +52,31 @@ export async function correctTimes(
   // The Register, the Timesheet and Needs correction all show this Time entry.
   revalidatePath("/admin", "layout");
   return { message: "Correction saved." };
+}
+
+/**
+ * Voids a Time entry, with a reason. On success the page shows it Voided,
+ * with the void in its history, and no form.
+ */
+export async function voidEntry(
+  timeEntryId: string,
+  _previous: VoidFormState,
+  formData: FormData,
+): Promise<VoidFormState> {
+  const admin = await requireAdmin();
+  const reason = field(formData, "reason");
+  const result = await getServer().attendance.voidTimeEntry({
+    timeEntryId,
+    reason,
+    admin,
+    now: new Date(),
+  });
+  if (!result.ok) {
+    return { reason, errors: problemsToErrors(result.problems) };
+  }
+  // The Register, the Timesheet and Needs correction all show this Time entry.
+  revalidatePath("/admin", "layout");
+  return {};
 }
 
 /** A submitted time: unchanged (undefined), a new instant, or not a date and time. */

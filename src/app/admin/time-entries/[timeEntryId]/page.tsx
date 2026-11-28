@@ -7,16 +7,19 @@ import { entryDay, workplaceDay, type Correction, type TimeEntryState } from "@/
 import { formatDateTime, formatDateTimeInput, formatDay, formatDuration, formatTime } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
-import { CorrectedMarker } from "../../corrected-marker";
+import { CorrectedMarker, VoidedMarker } from "../../corrected-marker";
+import { addTimeEntryHref } from "../../register-view";
 import { CorrectionForm } from "./correction-form";
+import { VoidForm } from "./void-form";
 
 export const metadata: Metadata = {
   title: "Correct a Time entry · Attendance",
 };
 
-// The Correction dialog for one Time entry: what it is now, the form to
-// change its times, and its Correction history. The Register's cell detail,
-// the Timesheet and Needs correction link here.
+// The Correction dialog for one Time entry: what it is now, the forms to
+// change its times or void it, and its Correction history. The Register's
+// cell detail, the Timesheet and Needs correction link here (`#void` for
+// the void form).
 export default function TimeEntryPage({ params }: PageProps<"/admin/time-entries/[timeEntryId]">) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
@@ -56,6 +59,12 @@ async function TimeEntry({
         >
           ← {entry.employee.name}&apos;s Timesheet
         </Link>
+        <Link
+          href={addTimeEntryHref(entry.employee.id, day)}
+          className="underline-offset-4 hover:underline"
+        >
+          Add a Time entry for {entry.employee.name} that day
+        </Link>
       </nav>
 
       <div className="flex flex-col gap-2">
@@ -63,10 +72,12 @@ async function TimeEntry({
         <p className="flex flex-wrap items-center gap-2 tabular-nums">
           <span className="font-medium">{entry.employee.name}</span>
           <span>{formatDay(day)}</span>
-          <span>
+          <span className={entry.voided ? "text-muted-foreground line-through" : undefined}>
             {formatTime(entry.clockIn, timeZone)} –{" "}
             {entry.clockOut ? (
               timeOnDay(entry.clockOut, day, timeZone)
+            ) : entry.voided ? (
+              "no Clock out"
             ) : entry.state === "on-site" ? (
               <span className="font-medium">On site</span>
             ) : (
@@ -74,24 +85,43 @@ async function TimeEntry({
             )}
           </span>
           <span className="text-muted-foreground">{formatDuration(entry.minutes)}</span>
-          {latest && <CorrectedMarker reasons={[latest.reason]} />}
+          {latest &&
+            (entry.voided ? (
+              <VoidedMarker reason={latest.reason} />
+            ) : (
+              <CorrectedMarker reasons={[latest.reason]} />
+            ))}
         </p>
       </div>
 
-      <section aria-labelledby="correct" className="flex flex-col gap-4">
-        <h2 id="correct" className="font-heading text-lg font-medium">
-          Change the times
-        </h2>
-        {entry.voided ? (
-          <p className="text-muted-foreground">This Time entry is Voided, so it can&apos;t be corrected.</p>
-        ) : (
-          <CorrectionForm
-            timeEntryId={entry.id}
-            clockIn={formatDateTimeInput(entry.clockIn, timeZone)}
-            clockOut={entry.clockOut ? formatDateTimeInput(entry.clockOut, timeZone) : ""}
-          />
-        )}
-      </section>
+      {entry.voided ? (
+        <p className="text-muted-foreground">
+          This Time entry is Voided: it no longer counts, and it can&apos;t be corrected again.
+        </p>
+      ) : (
+        <>
+          <section aria-labelledby="correct" className="flex flex-col gap-4">
+            <h2 id="correct" className="font-heading text-lg font-medium">
+              Change the times
+            </h2>
+            <CorrectionForm
+              timeEntryId={entry.id}
+              clockIn={formatDateTimeInput(entry.clockIn, timeZone)}
+              clockOut={entry.clockOut ? formatDateTimeInput(entry.clockOut, timeZone) : ""}
+            />
+          </section>
+
+          <section id="void" aria-labelledby="void-heading" className="flex scroll-mt-6 flex-col gap-4">
+            <h2 id="void-heading" className="font-heading text-lg font-medium">
+              Void the Time entry
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              For a Time entry that should never have existed, such as a Clock in on the wrong name.
+            </p>
+            <VoidForm timeEntryId={entry.id} />
+          </section>
+        </>
+      )}
 
       <section aria-labelledby="history" className="flex flex-col gap-4">
         <h2 id="history" className="font-heading text-lg font-medium">

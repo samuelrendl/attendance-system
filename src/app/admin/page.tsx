@@ -114,7 +114,7 @@ async function Register({ searchParams }: Pick<PageProps<"/admin">, "searchParam
                       key={cell.day}
                       className={cn("p-1 align-top", cell.day === register.today && "bg-muted/40")}
                     >
-                      <RegisterCell cell={cellView(cell, row.employee.name, workplaceTimeZone)} />
+                      <RegisterCell cell={cellView(cell, row.employee, workplaceTimeZone)} />
                     </td>
                   ))}
                   <td className="px-3 py-2 text-right font-medium tabular-nums whitespace-nowrap">
