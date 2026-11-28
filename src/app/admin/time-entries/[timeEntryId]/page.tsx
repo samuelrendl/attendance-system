@@ -9,6 +9,7 @@ import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
 import { CorrectedMarker, VoidedMarker } from "../../corrected-marker";
 import { addTimeEntryHref } from "../../register-view";
+import { OpenClockOut } from "../../time-entry-list";
 import { CorrectionForm } from "./correction-form";
 import { VoidForm } from "./void-form";
 
@@ -76,12 +77,8 @@ async function TimeEntry({
             {formatTime(entry.clockIn, timeZone)} –{" "}
             {entry.clockOut ? (
               timeOnDay(entry.clockOut, day, timeZone)
-            ) : entry.voided ? (
-              "no Clock out"
-            ) : entry.state === "on-site" ? (
-              <span className="font-medium">On site</span>
             ) : (
-              <span className="font-medium text-destructive">Missed clock-out</span>
+              <OpenClockOut state={entry.state} />
             )}
           </span>
           <span className="text-muted-foreground">{formatDuration(entry.minutes)}</span>

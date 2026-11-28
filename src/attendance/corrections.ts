@@ -301,7 +301,7 @@ export function corrections(db: AttendanceDatabase) {
           clockIn: entry.clockIn,
           clockOut: entry.clockOut,
           state: entryState(entry, now),
-          minutes: voided ? 0 : entryMinutes(entry, now),
+          minutes: entryMinutes(entry, now),
           voided,
         },
         corrections: rows.map(toCorrection),
@@ -481,6 +481,8 @@ function extent(entry: TimedEntry, now: Date): { from: Date; to: Date } {
       return { from: entry.clockIn, to: now < entry.clockIn ? entry.clockIn : now };
     case "missed-clock-out":
       return { from: entry.clockIn, to: entry.clockIn };
+    case "voided":
+      throw new Error("A Voided Time entry takes up no time, so it can't overlap");
   }
 }
 

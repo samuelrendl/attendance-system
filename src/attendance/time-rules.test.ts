@@ -32,6 +32,18 @@ describe("Missed clock-out (the 16-hour rule)", () => {
     const long = { clockIn: utc("2026-11-23T08:00:00"), clockOut: utc("2026-11-24T08:00:00") };
     expect(entryState(long, utc("2026-11-25T00:00:00"))).toBe("completed");
   });
+
+  test("a Voided Time entry is Voided, open or not: neither On site nor a Missed clock-out, and it counts nothing", () => {
+    const voidedAt = utc("2026-11-23T08:05:00");
+    const voidedOpen = { clockIn: utc("2026-11-23T08:00:00"), clockOut: null, voidedAt };
+    const voidedCompleted = { ...voidedOpen, clockOut: utc("2026-11-23T09:00:00") };
+
+    for (const now of [utc("2026-11-23T10:00:00"), utc("2026-11-25T00:00:00")]) {
+      expect(entryState(voidedOpen, now)).toBe("voided");
+      expect(entryState(voidedCompleted, now)).toBe("voided");
+      expect(minutesWorked([voidedOpen, voidedCompleted], now)).toBe(0);
+    }
+  });
 });
 
 describe("Minutes worked", () => {

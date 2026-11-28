@@ -92,7 +92,7 @@ export type RegisterEntry = {
   state: EntryState;
   /** The whole minutes it counts for at `now` (see `entryMinutes`); 0 once Voided. */
   minutes: number;
-  /** Voided: it counts for nothing and can't be corrected again. */
+  /** Voided (its `state` is `voided`): it counts for nothing and can't be corrected again. */
   voided: boolean;
   /**
    * Its latest Correction, for the Corrected marker (for a Voided Time
@@ -172,10 +172,7 @@ export async function everyEmployeesWeek(
     return {
       employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
       cells,
-      totalMinutes: minutesWorked(
-        own.filter((entry) => !entry.voidedAt),
-        now,
-      ),
+      totalMinutes: minutesWorked(own, now),
     };
   });
 
@@ -197,14 +194,14 @@ function registerCell(
   now: Date,
 ): RegisterCell {
   const entries = dayEntries.map(
-    ({ id, clockIn, clockOut, voidedAt }): RegisterEntry => ({
-      id,
-      clockIn,
-      clockOut,
-      state: entryState({ clockIn, clockOut }, now),
-      minutes: voidedAt ? 0 : entryMinutes({ clockIn, clockOut }, now),
-      voided: voidedAt !== null,
-      correction: markers.get(id) ?? null,
+    (entry): RegisterEntry => ({
+      id: entry.id,
+      clockIn: entry.clockIn,
+      clockOut: entry.clockOut,
+      state: entryState(entry, now),
+      minutes: entryMinutes(entry, now),
+      voided: entry.voidedAt !== null,
+      correction: markers.get(entry.id) ?? null,
     }),
   );
   const counted = entries.filter((entry) => !entry.voided);
@@ -231,6 +228,8 @@ function span(entries: RegisterEntry[]): RegisterCell["span"] {
       return { from, to: "now" };
     case "missed-clock-out":
       return { from, to: "unknown" };
+    case "voided":
+      throw new Error("A Voided Time entry has no part in a cell's span");
     case "completed": {
       const latestClockOut = Math.max(
         ...entries.flatMap((entry) => (entry.clockOut ? [entry.clockOut.getTime()] : [])),

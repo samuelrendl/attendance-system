@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import Link from "next/link";
+import type { EntryState } from "@/attendance";
 import { buttonVariants } from "@/components/ui/button";
 import { CorrectedMarker, VoidedMarker } from "./corrected-marker";
 import type { TimeEntryView } from "./register-view";
@@ -95,13 +96,18 @@ function ClockOut({ entry }: { entry: TimeEntryView }) {
       </>
     );
   }
-  // Open: a Voided one is neither On site nor a Missed clock-out.
-  if (entry.voided) {
-    return <span>no Clock out</span>;
+  return <OpenClockOut state={entry.state} />;
+}
+
+/** What shows in place of an open Time entry's Clock out, by its state. */
+export function OpenClockOut({ state }: { state: EntryState }) {
+  switch (state) {
+    case "on-site":
+      return <span className="font-medium">On site</span>;
+    case "missed-clock-out":
+      return <span className="font-medium text-destructive">Missed clock-out</span>;
+    case "voided":
+    case "completed":
+      return <span>no Clock out</span>;
   }
-  return entry.state === "on-site" ? (
-    <span className="font-medium">On site</span>
-  ) : (
-    <span className="font-medium text-destructive">Missed clock-out</span>
-  );
 }

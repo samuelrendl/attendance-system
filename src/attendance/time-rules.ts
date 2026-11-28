@@ -8,15 +8,16 @@
  * arguments and never read the clock.
  */
 
-/** The parts of a Time entry the time rules look at. Voided entries must be left out by the caller. */
-export type TimedEntry = { clockIn: Date; clockOut: Date | null };
+/** The parts of a Time entry the time rules look at. Leave out `voidedAt` for one known not to be Voided. */
+export type TimedEntry = { clockIn: Date; clockOut: Date | null; voidedAt?: Date | null };
 
 /**
- * A Time entry is `completed` once it has a Clock out. An open one is
- * `on-site` until it has been open more than 16 hours, then it is a
+ * A Voided Time entry is `voided`, open or not, and counts for nothing.
+ * Otherwise a Time entry is `completed` once it has a Clock out, and an open
+ * one is `on-site` until it has been open more than 16 hours, then it is a
  * `missed-clock-out`.
  */
-export type EntryState = "completed" | "on-site" | "missed-clock-out";
+export type EntryState = "completed" | "on-site" | "missed-clock-out" | "voided";
 
 const MISSED_CLOCK_OUT_AFTER_MS = 16 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -30,8 +31,11 @@ export function onSiteSince(now: Date): Date {
   return new Date(now.getTime() - MISSED_CLOCK_OUT_AFTER_MS);
 }
 
-/** Whether a Time entry is completed, On site or a Missed clock-out at `now`. */
+/** Whether a Time entry is Voided, completed, On site or a Missed clock-out at `now`. */
 export function entryState(entry: TimedEntry, now: Date): EntryState {
+  if (entry.voidedAt) {
+    return "voided";
+  }
   if (entry.clockOut) {
     return "completed";
   }
@@ -41,7 +45,7 @@ export function entryState(entry: TimedEntry, now: Date): EntryState {
 /**
  * The whole minutes a Time entry counts for at `now`: its duration once
  * completed, the time since its Clock in while On site, and nothing for a
- * Missed clock-out. It is cut down to whole minutes (no rounding up).
+ * Missed clock-out or a Voided one. It is cut down to whole minutes (no rounding up).
  */
 export function entryMinutes(entry: TimedEntry, now: Date): number {
   return minutesWorked([entry], now);
@@ -175,6 +179,7 @@ function durationMs(entry: TimedEntry, now: Date): number {
     case "on-site":
       return elapsedMs(entry.clockIn, now);
     case "missed-clock-out":
+    case "voided":
       return 0;
   }
 }

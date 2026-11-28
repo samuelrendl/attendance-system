@@ -36,6 +36,24 @@ async function voidEntry(attendance: Attendance, timeEntryId: string, isoLocal: 
 }
 
 describe("A Voided Time entry", () => {
+  test("is Voided, not On site or a Missed clock-out, in the Register and in its Correction history", async () => {
+    const attendance = await createTestAttendance();
+    const tom = await addEmployee(attendance, "Tom");
+    const bogus = await tap(attendance, tom.id, "2026-11-23T17:00:00");
+    await voidEntry(attendance, bogus.timeEntryId, "2026-11-23T17:05:00");
+
+    // Still open: within 16 hours it would be On site, after them a Missed clock-out.
+    for (const now of [at("2026-11-23T17:10:00"), at("2026-11-25T09:00:00")]) {
+      const register = await attendance.register({ week: "2026-11-23", now });
+      const [monday] = register.rows.find((r) => r.employee.id === tom.id)!.cells;
+      expect(monday.entries).toMatchObject([{ id: bogus.timeEntryId, state: "voided", minutes: 0 }]);
+      expect(monday.hasMissedClockOut).toBe(false);
+
+      const history = await attendance.correctionHistory({ timeEntryId: bogus.timeEntryId, now });
+      expect(history?.timeEntry).toMatchObject({ state: "voided", minutes: 0 });
+    }
+  });
+
   test("doesn't make its Employee On site now", async () => {
     const attendance = await createTestAttendance();
     const tom = await addEmployee(attendance, "Tom");
