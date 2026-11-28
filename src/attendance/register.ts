@@ -1,4 +1,5 @@
 import { and, asc, gte, lt } from "drizzle-orm";
+import { latestCorrections, type CorrectionMarker } from "./corrections";
 import type { AttendanceDatabase } from "./index";
 import { employee, timeEntry } from "./schema";
 import {
@@ -67,6 +68,8 @@ export type RegisterCell = {
   severalEntries: boolean;
   /** One of the day's Time entries is a Missed clock-out. */
   hasMissedClockOut: boolean;
+  /** One of the day's Time entries has been Corrected: the cell shows a marker. */
+  hasCorrectedEntry: boolean;
 };
 
 /** A Time entry as the Register shows it in a cell's detail. */
@@ -77,6 +80,8 @@ export type RegisterEntry = {
   state: EntryState;
   /** The whole minutes it counts for at `now` (see `entryMinutes`). */
   minutes: number;
+  /** Its latest Correction, for the Corrected marker; null if it was never Corrected. */
+  correction: CorrectionMarker | null;
 };
 
 /** The Register query of the Attendance module. */
@@ -109,6 +114,11 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
           .orderBy(asc(timeEntry.clockIn), asc(timeEntry.id)),
       ]);
 
+      const markers = await latestCorrections(
+        db,
+        entries.map((entry) => entry.id),
+      );
+
       const rows = employees
         .map((e): RegisterRow => {
           const own = entries.filter((entry) => entry.employeeId === e.id);
@@ -116,6 +126,7 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
             registerCell(
               day,
               own.filter((entry) => entryDay(entry, timeZone) === day),
+              markers,
               now,
             ),
           );
@@ -142,6 +153,7 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
 function registerCell(
   day: WorkplaceDay,
   dayEntries: { id: string; clockIn: Date; clockOut: Date | null }[],
+  markers: Map<string, CorrectionMarker>,
   now: Date,
 ): RegisterCell {
   const entries = dayEntries.map(
@@ -151,6 +163,7 @@ function registerCell(
       clockOut,
       state: entryState({ clockIn, clockOut }, now),
       minutes: entryMinutes({ clockIn, clockOut }, now),
+      correction: markers.get(id) ?? null,
     }),
   );
   return {
@@ -160,6 +173,7 @@ function registerCell(
     minutes: entries.reduce((total, entry) => total + entry.minutes, 0),
     severalEntries: entries.length > 1,
     hasMissedClockOut: entries.some((entry) => entry.state === "missed-clock-out"),
+    hasCorrectedEntry: entries.some((entry) => entry.correction !== null),
   };
 }
 

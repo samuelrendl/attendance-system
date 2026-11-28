@@ -8,6 +8,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { CorrectedMarker } from "./corrected-marker";
 import type { CellView } from "./register-view";
 import { TimeEntryList } from "./time-entry-list";
 
@@ -39,6 +40,9 @@ export function RegisterCell({ cell }: { cell: CellView }) {
               <span aria-hidden>{cell.entryCount}</span>
               <span className="sr-only">, {cell.entryCount} Time entries</span>
             </span>
+          )}
+          {cell.correctionReasons.length > 0 && (
+            <CorrectedMarker reasons={cell.correctionReasons} compact />
           )}
         </span>
         <span className="text-xs text-muted-foreground">

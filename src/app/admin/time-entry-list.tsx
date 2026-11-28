@@ -1,4 +1,7 @@
 import { cn } from "cn";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { CorrectedMarker } from "./corrected-marker";
 import type { TimeEntryView } from "./register-view";
 
 /**
@@ -8,8 +11,9 @@ import type { TimeEntryView } from "./register-view";
 export type TimeEntryListItem = TimeEntryView & { day?: string };
 
 /**
- * Time entries, each with its Clock in, Clock out and duration: a day's in
- * a Register cell, a week's (with their days) on the Timesheet.
+ * Time entries, each with its Clock in, Clock out and duration, a marker
+ * with the reason if it was Corrected, and a button to correct it: a day's
+ * in a Register cell, a week's (with their days) on the Timesheet.
  */
 export function TimeEntryList({ entries }: { entries: TimeEntryListItem[] }) {
   return (
@@ -30,15 +34,27 @@ function TimeEntryItem({ entry }: { entry: TimeEntryListItem }) {
           <span className="sr-only">, </span>
         </span>
       )}
-      <span className={cn(entry.day && "mr-auto")}>
-        <span className="sr-only">Clock in </span>
-        {entry.clockIn}
-        {" – "}
-        <ClockOut entry={entry} />
+      <span className={cn("flex flex-wrap items-center gap-x-2 gap-y-1", entry.day && "mr-auto")}>
+        <span>
+          <span className="sr-only">Clock in </span>
+          {entry.clockIn}
+          {" – "}
+          <ClockOut entry={entry} />
+        </span>
+        {entry.correctionReason !== null && <CorrectedMarker reasons={[entry.correctionReason]} />}
       </span>
-      <span className="text-muted-foreground">
-        <span className="sr-only">Duration </span>
-        {entry.duration}
+      <span className="flex items-center gap-2">
+        <span className="text-muted-foreground">
+          <span className="sr-only">Duration </span>
+          {entry.duration}
+        </span>
+        <Link
+          href={`/admin/time-entries/${entry.id}`}
+          aria-label={`Correct the Time entry from ${entry.day ? `${entry.day}, ` : ""}${entry.clockIn}`}
+          className={buttonVariants({ variant: "outline", size: "xs" })}
+        >
+          Correct
+        </Link>
       </span>
     </li>
   );

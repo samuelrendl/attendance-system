@@ -1,5 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { formatDay, formatDuration, formatEndTime, formatTime, formatWeek } from "./format";
+import {
+  formatDateTime,
+  formatDateTimeInput,
+  formatDay,
+  formatDuration,
+  formatEndTime,
+  formatTime,
+  formatWeek,
+} from "./format";
 
 describe("formatDuration", () => {
   test("shows hours and minutes", () => {
@@ -41,5 +49,21 @@ describe("formatEndTime", () => {
 
   test("keeps a time that is already on the minute", () => {
     expect(formatEndTime(new Date("2026-11-23T09:05:00Z"), "Europe/London")).toBe("09:05");
+  });
+});
+
+describe("formatDateTime", () => {
+  test("shows the day and the 24-hour time in the workplace time zone", () => {
+    const instant = new Date("2026-11-23T23:30:00Z");
+    expect(formatDateTime(instant, "Europe/London")).toBe("Mon 23 Nov, 23:30");
+    expect(formatDateTime(instant, "Pacific/Auckland")).toBe("Tue 24 Nov, 12:30");
+  });
+});
+
+describe("formatDateTimeInput", () => {
+  test("writes an instant as a datetime-local value in the workplace time zone", () => {
+    expect(formatDateTimeInput(new Date("2026-11-23T17:30:45Z"), "Europe/London")).toBe("2026-11-23T17:30");
+    expect(formatDateTimeInput(new Date("2026-07-01T08:05:00Z"), "Europe/London")).toBe("2026-07-01T09:05");
+    expect(formatDateTimeInput(new Date("2026-11-23T23:30:00Z"), "Pacific/Auckland")).toBe("2026-11-24T12:30");
   });
 });

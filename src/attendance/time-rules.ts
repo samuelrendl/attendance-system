@@ -145,6 +145,31 @@ export function startOfWorkplaceDay(day: WorkplaceDay, timeZone: string): Date {
   return new Date(start);
 }
 
+/**
+ * The instant a wall-clock date and time in the workplace time zone names,
+ * written `YYYY-MM-DDTHH:MM` (as a `datetime-local` input gives it), or null
+ * if the value isn't one. A time skipped when the clocks go forward reads as
+ * the same time an hour later.
+ */
+export function workplaceDateTime(value: string, timeZone: string): Date | null {
+  const match = DATE_TIME_PATTERN.exec(value);
+  if (!match || !isWorkplaceDay(match[1])) {
+    return null;
+  }
+  const [hour, minute] = [Number(match[2]), Number(match[3])];
+  if (hour > 23 || minute > 59) {
+    return null;
+  }
+  const [year, month, date] = parseDay(match[1]);
+  const wallClockAsUtc = Date.UTC(year, month - 1, date, hour, minute);
+  // As in startOfWorkplaceDay: guess with the offset at the wall-clock time
+  // read as UTC, then correct once with the offset at the guess.
+  const guess = wallClockAsUtc - offsetAt(wallClockAsUtc, timeZone);
+  return new Date(wallClockAsUtc - offsetAt(guess, timeZone));
+}
+
+const DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
+
 function wholeMinutes(from: Date, to: Date): number {
   return Math.max(0, Math.floor((to.getTime() - from.getTime()) / MINUTE_MS));
 }
