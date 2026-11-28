@@ -352,4 +352,24 @@ describe("Register rows", () => {
     expect(before.rows.map((r) => r.employee.id)).toEqual([ada.id]);
     expect(after.rows.map((r) => r.employee.id)).toEqual([ada.id]);
   });
+
+  test("doesn't list a Deactivated Employee in a week whose only Time entry is Voided", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance, "Ada");
+    const grace = await addEmployee(attendance, "Grace");
+    await taps(attendance, grace.id, at("2026-11-24T09:00:00"), at("2026-11-24T17:00:00"));
+    const [bogus] = (await cellOf(attendance, grace.id, "2026-11-24", at("2026-11-24T18:00:00"))).entries;
+    const voided = await attendance.voidTimeEntry({
+      timeEntryId: bogus.id,
+      reason: "Tapped the wrong name",
+      admin: { id: "admin-1", email: "admin@example.com" },
+      now: at("2026-11-24T18:00:00"),
+    });
+    expect(voided).toEqual({ ok: true });
+    await attendance.deactivateEmployee(grace.id, at("2026-11-27T12:00:00"));
+
+    const register = await attendance.register({ week: "2026-11-23", now: at("2026-12-09T12:00:00") });
+
+    expect(register.rows.map((r) => r.employee.id)).toEqual([ada.id]);
+  });
 });

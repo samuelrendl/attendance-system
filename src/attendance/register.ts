@@ -37,7 +37,7 @@ export type Register = {
 
 /**
  * One Employee's week: every active Employee has a row, and a Deactivated
- * Employee has one only in a week where they have a Time entry.
+ * Employee has one only in a week where they have a Time entry that isn't Voided.
  */
 export type RegisterRow = {
   employee: { id: string; name: string; deactivated: boolean };
@@ -108,65 +108,81 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
      * The Register for the week containing `week` (or `now`), with the hours
      * worked up to `now`.
      */
-    async register({ week, now }: RegisterInput): Promise<Register> {
-      const today = workplaceDay(now, timeZone);
-      const days = weekDays(week ?? today);
-      const from = startOfWorkplaceDay(days[0], timeZone);
-      const until = startOfWorkplaceDay(addDays(days[0], 7), timeZone);
-
-      const [employees, entries] = await Promise.all([
-        db
-          .select({ id: employee.id, name: employee.name, deactivatedAt: employee.deactivatedAt })
-          .from(employee)
-          .orderBy(asc(employee.name), asc(employee.id)),
-        db
-          .select({
-            id: timeEntry.id,
-            employeeId: timeEntry.employeeId,
-            clockIn: timeEntry.clockIn,
-            clockOut: timeEntry.clockOut,
-            voidedAt: timeEntry.voidedAt,
-          })
-          .from(timeEntry)
-          .where(and(gte(timeEntry.clockIn, from), lt(timeEntry.clockIn, until)))
-          .orderBy(asc(timeEntry.clockIn), asc(timeEntry.id)),
-      ]);
-
-      const markers = await latestCorrections(
-        db,
-        entries.map((entry) => entry.id),
-      );
-
-      const rows = employees
-        .map((e): RegisterRow => {
-          const own = entries.filter((entry) => entry.employeeId === e.id);
-          const cells = days.map((day) =>
-            registerCell(
-              day,
-              own.filter((entry) => entryDay(entry, timeZone) === day),
-              markers,
-              now,
-            ),
-          );
-          return {
-            employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
-            cells,
-            totalMinutes: minutesWorked(
-              own.filter((entry) => !entry.voidedAt),
-              now,
-            ),
-          };
-        })
-        .filter(
-          (row) => !row.employee.deactivated || row.cells.some((cell) => cell.entries.length > 0),
-        );
-
+    async register(input: RegisterInput): Promise<Register> {
+      const register = await everyEmployeesWeek(db, timeZone, input);
       return {
-        week: { days, previous: addDays(days[0], -7), next: addDays(days[0], 7) },
-        today,
-        rows,
+        ...register,
+        rows: register.rows.filter(
+          (row) => !row.employee.deactivated || row.cells.some((cell) => cell.entryCount > 0),
+        ),
       };
     },
+  };
+}
+
+/**
+ * The Register's week with a row for every Employee, including Deactivated
+ * ones without a Time entry that counts that week, which the Register leaves
+ * out. The Timesheet reads its Employee's row from here, so it always agrees
+ * with the Register and still shows a Deactivated Employee's week.
+ */
+export async function everyEmployeesWeek(
+  db: AttendanceDatabase,
+  timeZone: string,
+  { week, now }: RegisterInput,
+): Promise<Register> {
+  const today = workplaceDay(now, timeZone);
+  const days = weekDays(week ?? today);
+  const from = startOfWorkplaceDay(days[0], timeZone);
+  const until = startOfWorkplaceDay(addDays(days[0], 7), timeZone);
+
+  const [employees, entries] = await Promise.all([
+    db
+      .select({ id: employee.id, name: employee.name, deactivatedAt: employee.deactivatedAt })
+      .from(employee)
+      .orderBy(asc(employee.name), asc(employee.id)),
+    db
+      .select({
+        id: timeEntry.id,
+        employeeId: timeEntry.employeeId,
+        clockIn: timeEntry.clockIn,
+        clockOut: timeEntry.clockOut,
+        voidedAt: timeEntry.voidedAt,
+      })
+      .from(timeEntry)
+      .where(and(gte(timeEntry.clockIn, from), lt(timeEntry.clockIn, until)))
+      .orderBy(asc(timeEntry.clockIn), asc(timeEntry.id)),
+  ]);
+
+  const markers = await latestCorrections(
+    db,
+    entries.map((entry) => entry.id),
+  );
+
+  const rows = employees.map((e): RegisterRow => {
+    const own = entries.filter((entry) => entry.employeeId === e.id);
+    const cells = days.map((day) =>
+      registerCell(
+        day,
+        own.filter((entry) => entryDay(entry, timeZone) === day),
+        markers,
+        now,
+      ),
+    );
+    return {
+      employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
+      cells,
+      totalMinutes: minutesWorked(
+        own.filter((entry) => !entry.voidedAt),
+        now,
+      ),
+    };
+  });
+
+  return {
+    week: { days, previous: addDays(days[0], -7), next: addDays(days[0], 7) },
+    today,
+    rows,
   };
 }
 

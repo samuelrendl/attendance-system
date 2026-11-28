@@ -1,8 +1,6 @@
-import { eq } from "drizzle-orm";
 import { isUuid } from "./ids";
 import type { AttendanceDatabase } from "./index";
-import { registerQueries, type Register, type RegisterCell, type RegisterRow } from "./register";
-import { employee } from "./schema";
+import { everyEmployeesWeek, type Register, type RegisterCell, type RegisterRow } from "./register";
 import type { WorkplaceDay } from "./time-rules";
 
 export type TimesheetInput = {
@@ -14,8 +12,8 @@ export type TimesheetInput = {
 
 /**
  * One Employee's week: their row of the Register, opened in detail. It is
- * read from the Register query itself, so its days, Time entries and total
- * always agree with the Register for the same week and `now`.
+ * read from the same rows as the Register, so its days, Time entries and
+ * total always agree with the Register for the same week and `now`.
  */
 export type Timesheet = {
   employee: RegisterRow["employee"];
@@ -33,8 +31,6 @@ export type Timesheet = {
 
 /** The Timesheet query of the Attendance module. */
 export function timesheetQueries(db: AttendanceDatabase, timeZone: string) {
-  const { register } = registerQueries(db, timeZone);
-
   return {
     /**
      * An Employee's Timesheet for the week containing `week` (or `now`), with
@@ -44,38 +40,20 @@ export function timesheetQueries(db: AttendanceDatabase, timeZone: string) {
       if (!isUuid(employeeId)) {
         return null;
       }
-      const [found] = await db
-        .select({ id: employee.id, name: employee.name, deactivatedAt: employee.deactivatedAt })
-        .from(employee)
-        .where(eq(employee.id, employeeId));
-      if (!found) {
+      // Every Employee has a row here, even a Deactivated one the Register
+      // leaves out that week, so their Timesheet still shows the week.
+      const register = await everyEmployeesWeek(db, timeZone, { week, now });
+      const row = register.rows.find((r) => r.employee.id === employeeId);
+      if (!row) {
         return null;
       }
-
-      const weekRegister = await register({ week, now });
-      const row = weekRegister.rows.find((r) => r.employee.id === employeeId);
       return {
-        employee: { id: found.id, name: found.name, deactivated: found.deactivatedAt !== null },
-        week: weekRegister.week,
-        today: weekRegister.today,
-        // A Deactivated Employee has no Register row in a week without Time
-        // entries, but their Timesheet still shows that (empty) week.
-        days: row?.cells ?? weekRegister.week.days.map(emptyDay),
-        totalMinutes: row?.totalMinutes ?? 0,
+        employee: row.employee,
+        week: register.week,
+        today: register.today,
+        days: row.cells,
+        totalMinutes: row.totalMinutes,
       };
     },
-  };
-}
-
-function emptyDay(day: WorkplaceDay): RegisterCell {
-  return {
-    day,
-    entries: [],
-    span: null,
-    minutes: 0,
-    entryCount: 0,
-    severalEntries: false,
-    hasMissedClockOut: false,
-    hasCorrectedEntry: false,
   };
 }

@@ -173,7 +173,7 @@ Forgotten Clock outs don't produce absurd 24-hour Time entries. After 16 hours a
   - If the last entry is open, the span shows **now** when the Employee is On site and **unknown** when it's a Missed clock-out.
   - **Hours** are the sum of completed entries' durations, plus `now − Clock in` for an On site entry. A Missed clock-out contributes nothing.
   - The cell also carries the number of entries, and flags for "has a Missed clock-out" and "has a Corrected entry".
-- **Register rows.** All active Employees, plus Deactivated Employees with at least one Time entry in the week. Each row has a weekly Total.
+- **Register rows.** All active Employees, plus Deactivated Employees with at least one non-voided Time entry in the week. Each row has a weekly Total.
 - **Corrections.**
   - Every Correction needs a non-empty reason and records the Admin, the time, the kind (change, add or void), and the Time entry's state before and after.
   - Corrections may not produce a Clock out at or before its Clock in, or overlapping non-voided Time entries for the same Employee.
