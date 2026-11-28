@@ -23,7 +23,7 @@ async function tapAtANewKiosk(page: Page, name: string, pin: string) {
 }
 
 async function tap(page: Page, name: string, pin: string) {
-  await page.getByRole("list", { name: "Employees" }).getByRole("button", { name }).click();
+  await page.getByRole("listbox", { name: "Employees" }).getByRole("option", { name }).click();
   await page.getByLabel("PIN", { exact: true }).fill(pin);
   await page.getByRole("button", { name: "OK" }).click();
   await expect(page.getByRole("status")).toContainText(/Clocked (in|out)/);

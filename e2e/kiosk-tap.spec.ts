@@ -102,5 +102,5 @@ test("an Employee undoes an accidental Clock in", async ({ page }) => {
   // The Admin doesn't see them On site now.
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "On site now" })).toBeVisible();
-  await expect(page.getByText(name)).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "On site now" }).getByText(name)).toHaveCount(0);
 });
