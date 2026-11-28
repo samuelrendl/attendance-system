@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { workplaceDay } from "@/attendance";
-import { formatDay } from "@/lib/format";
+import { suggestedTimes, workplaceDay } from "@/attendance";
+import { formatDateTimeInput, formatDay } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
 import { EmployeeStatus } from "../../employees/employee-status";
@@ -28,9 +28,6 @@ export default function AddTimeEntryPage({ searchParams }: PageProps<"/admin/tim
   );
 }
 
-/** The times the form starts from on the chosen day, for the Admin to change. */
-const START_TIMES = { clockIn: "09:00", clockOut: "17:00" };
-
 async function AddTimeEntry({
   searchParams,
 }: Pick<PageProps<"/admin/time-entries/new">, "searchParams">) {
@@ -43,7 +40,10 @@ async function AddTimeEntry({
   if (!employee) {
     notFound();
   }
-  const day = dayParam(dayAskedFor) ?? workplaceDay(new Date(), workplaceTimeZone);
+  const now = new Date();
+  const day = dayParam(dayAskedFor) ?? workplaceDay(now, workplaceTimeZone);
+  // Where the form starts, for the Admin to change: today it ends at now.
+  const suggested = suggestedTimes(day, now, workplaceTimeZone);
 
   return (
     <>
@@ -74,8 +74,8 @@ async function AddTimeEntry({
 
       <AddTimeEntryForm
         employeeId={employee.id}
-        clockIn={`${day}T${START_TIMES.clockIn}`}
-        clockOut={`${day}T${START_TIMES.clockOut}`}
+        clockIn={formatDateTimeInput(suggested.clockIn, workplaceTimeZone)}
+        clockOut={formatDateTimeInput(suggested.clockOut, workplaceTimeZone)}
       />
     </>
   );

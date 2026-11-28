@@ -179,6 +179,30 @@ export function workplaceDateTime(value: string, timeZone: string): Date | null 
 
 const DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
 
+/**
+ * The times the Admin's form starts from when adding a Time entry on `day`:
+ * 09:00–17:00, except today, when it ends at `now` (to the minute) so the
+ * suggestion is never refused as in the future. Before 09:00 it starts an hour
+ * earlier, but never before the day starts, so the Time entry stays on `day`.
+ */
+export function suggestedTimes(
+  day: WorkplaceDay,
+  now: Date,
+  timeZone: string,
+): { clockIn: Date; clockOut: Date } {
+  const usualClockIn = workplaceDateTime(`${day}T09:00`, timeZone)!;
+  if (day !== workplaceDay(now, timeZone)) {
+    return { clockIn: usualClockIn, clockOut: workplaceDateTime(`${day}T17:00`, timeZone)! };
+  }
+  const clockOut = new Date(Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS);
+  if (usualClockIn < clockOut) {
+    return { clockIn: usualClockIn, clockOut };
+  }
+  const anHourBefore = clockOut.getTime() - 60 * MINUTE_MS;
+  const dayStart = startOfWorkplaceDay(day, timeZone).getTime();
+  return { clockIn: new Date(Math.max(anHourBefore, dayStart)), clockOut };
+}
+
 /** The exact time a Time entry counts for at `now`, in milliseconds (see `entryMinutes`). */
 function durationMs(entry: TimedEntry, now: Date): number {
   switch (entryState(entry, now)) {
