@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { isWorkplaceDay } from "@/attendance";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { buttonVariants } from "@/components/ui/button";
 import { formatDay, formatDuration, formatWeek } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
@@ -13,6 +12,7 @@ import { EmployeeStatus } from "./employees/employee-status";
 import { OnSiteNow } from "./on-site-now";
 import { RegisterCell } from "./register-cell";
 import { cellView } from "./register-view";
+import { WeekNav } from "./week-nav";
 
 export const metadata: Metadata = {
   title: "Register · Attendance",
@@ -56,31 +56,11 @@ async function Register({ searchParams }: Pick<PageProps<"/admin">, "searchParam
     week: typeof week === "string" && isWorkplaceDay(week) ? week : undefined,
     now: new Date(),
   });
-  const { days, previous, next } = register.week;
-  const isThisWeek = days.includes(register.today);
+  const { days } = register.week;
 
   return (
     <>
-      <nav aria-label="Weeks" className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto font-medium tabular-nums">{formatWeek(days[0])}</p>
-        <Link
-          href={`/admin?week=${previous}`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          Previous week
-        </Link>
-        {!isThisWeek && (
-          <Link href="/admin" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            This week
-          </Link>
-        )}
-        <Link
-          href={`/admin?week=${next}`}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          Next week
-        </Link>
-      </nav>
+      <WeekNav path="/admin" week={register.week} today={register.today} />
 
       {register.rows.length === 0 ? (
         <p className="text-muted-foreground">No Employees yet.</p>
@@ -116,9 +96,16 @@ async function Register({ searchParams }: Pick<PageProps<"/admin">, "searchParam
                 <tr key={row.employee.id}>
                   <th scope="row" className="px-3 py-2 text-left font-medium">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className={cn(row.employee.deactivated && "text-muted-foreground")}>
+                      <Link
+                        href={`/admin/timesheet/${row.employee.id}?week=${days[0]}`}
+                        title={`${row.employee.name}'s Timesheet`}
+                        className={cn(
+                          "underline-offset-4 hover:underline",
+                          row.employee.deactivated && "text-muted-foreground",
+                        )}
+                      >
                         {row.employee.name}
-                      </span>
+                      </Link>
                       {row.employee.deactivated && <EmployeeStatus deactivated />}
                     </span>
                   </th>
