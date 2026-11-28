@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { isWorkplaceDay, workplaceDay } from "@/attendance";
+import { workplaceDay } from "@/attendance";
 import { formatDay } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
 import { EmployeeStatus } from "../../employees/employee-status";
+import { dayParam } from "../../search-params";
 import { AddTimeEntryForm } from "./add-form";
 
 export const metadata: Metadata = {
@@ -42,10 +43,7 @@ async function AddTimeEntry({
   if (!employee) {
     notFound();
   }
-  const day =
-    typeof dayAskedFor === "string" && isWorkplaceDay(dayAskedFor)
-      ? dayAskedFor
-      : workplaceDay(new Date(), workplaceTimeZone);
+  const day = dayParam(dayAskedFor) ?? workplaceDay(new Date(), workplaceTimeZone);
 
   return (
     <>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { isWorkplaceDay, sameWeek, type Timesheet } from "@/attendance";
+import { sameWeek, type Timesheet } from "@/attendance";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { buttonVariants } from "@/components/ui/button";
 import { formatDay, formatDuration, formatWeek } from "@/lib/format";
@@ -11,15 +11,13 @@ import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
 import { EmployeeStatus } from "../../employees/employee-status";
 import { addTimeEntryHref, cellView } from "../../register-view";
+import { dayParam } from "../../search-params";
 import { TimeEntryList, type TimeEntryListItem } from "../../time-entry-list";
 import { WeekNav } from "../../week-nav";
 
 export const metadata: Metadata = {
   title: "Timesheet · Attendance",
 };
-
-/** How often the page re-renders, so an On site Time entry's duration and the total stay current. */
-const REFRESH_EVERY_MS = 30_000;
 
 // One Employee's Timesheet for a week (`?week=YYYY-MM-DD`, any day of it; the
 // current week without one): their row of the Register, opened in detail.
@@ -29,7 +27,7 @@ export default function TimesheetPage({
 }: PageProps<"/admin/timesheet/[employeeId]">) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <AutoRefresh everyMs={REFRESH_EVERY_MS} />
+      <AutoRefresh />
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <EmployeeTimesheet params={params} searchParams={searchParams} />
       </Suspense>
@@ -47,7 +45,7 @@ async function EmployeeTimesheet({
   const { attendance, workplaceTimeZone } = getServer();
   const timesheet = await attendance.timesheet({
     employeeId,
-    week: typeof week === "string" && isWorkplaceDay(week) ? week : undefined,
+    week: dayParam(week),
     now: new Date(),
   });
   if (!timesheet) {
