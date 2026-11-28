@@ -7,7 +7,7 @@ import { entryDay, workplaceDay, type Correction, type TimeEntryState } from "@/
 import { formatDateTime, formatDateTimeInput, formatDay, formatDuration, formatTime } from "@/lib/format";
 import { requireAdmin } from "@/server/admin-session";
 import { getServer } from "@/server/attendance";
-import { CorrectedMarker, VoidedMarker } from "../../corrected-marker";
+import { EntryMarker } from "../../corrected-marker";
 import { addTimeEntryHref } from "../../register-view";
 import { OpenClockOut } from "../../time-entry-list";
 import { CorrectionForm } from "./correction-form";
@@ -82,12 +82,7 @@ async function TimeEntry({
             )}
           </span>
           <span className="text-muted-foreground">{formatDuration(entry.minutes)}</span>
-          {latest &&
-            (entry.voided ? (
-              <VoidedMarker reason={latest.reason} />
-            ) : (
-              <CorrectedMarker reasons={[latest.reason]} />
-            ))}
+          <EntryMarker voided={entry.voided} reason={latest?.reason ?? null} />
         </p>
       </div>
 

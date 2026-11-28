@@ -2,7 +2,7 @@ import { cn } from "cn";
 import Link from "next/link";
 import type { EntryState } from "@/attendance";
 import { buttonVariants } from "@/components/ui/button";
-import { CorrectedMarker, VoidedMarker } from "./corrected-marker";
+import { EntryMarker } from "./corrected-marker";
 import type { TimeEntryView } from "./register-view";
 
 /**
@@ -45,11 +45,7 @@ function TimeEntryItem({ entry }: { entry: TimeEntryListItem }) {
           {" – "}
           <ClockOut entry={entry} />
         </span>
-        {entry.voided ? (
-          <VoidedMarker reason={entry.correctionReason ?? ""} />
-        ) : (
-          entry.correctionReason !== null && <CorrectedMarker reasons={[entry.correctionReason]} />
-        )}
+        <EntryMarker voided={entry.voided} reason={entry.correctionReason} />
       </span>
       <span className="flex shrink-0 items-center gap-2">
         <span className="whitespace-nowrap text-muted-foreground">
