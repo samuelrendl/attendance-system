@@ -173,8 +173,9 @@ describe("Timesheet and Register agree", () => {
     const timesheet = await timesheetOf(attendance, ada.id, "2026-11-25", now);
     const row = register.rows.find((r) => r.employee.id === ada.id)!;
 
-    expect(timesheet.days.map((d) => d.minutes)).toEqual([30, 495, 0, 0, 0, 0, 30 + 165]);
-    expect(timesheet.totalMinutes).toBe(720);
+    // Sunday is 30m 40s plus 2h 45m 20s: exactly 3h 16m.
+    expect(timesheet.days.map((d) => d.minutes)).toEqual([30, 495, 0, 0, 0, 0, 196]);
+    expect(timesheet.totalMinutes).toBe(721);
     expect(timesheet.totalMinutes).toBe(row.totalMinutes);
     expect(timesheet.days).toEqual(row.cells);
     expect(timesheet.week).toEqual(register.week);

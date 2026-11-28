@@ -7,6 +7,7 @@ import {
   entryDay,
   entryMinutes,
   entryState,
+  minutesWorked,
   startOfWorkplaceDay,
   weekDays,
   workplaceDay,
@@ -42,7 +43,11 @@ export type RegisterRow = {
   employee: { id: string; name: string; deactivated: boolean };
   /** Seven cells, Monday to Sunday. */
   cells: RegisterCell[];
-  /** The minutes worked in the week: the sum of the cells' minutes. */
+  /**
+   * The minutes worked in the week: the exact durations of its Time entries
+   * that aren't Voided, added up and cut down to whole minutes once (see
+   * `minutesWorked`), so it can be a minute or more above the sum of the cells.
+   */
   totalMinutes: number;
 };
 
@@ -65,7 +70,8 @@ export type RegisterCell = {
   /**
    * The minutes actually worked: completed Time entries' durations, plus the
    * time since Clock in of an On site one. Gaps and Missed clock-outs count
-   * nothing. Always the sum of the entries' minutes.
+   * nothing. The entries' exact durations, added up and cut down to whole
+   * minutes once (see `minutesWorked`).
    */
   minutes: number;
   /** How many of the day's Time entries aren't Voided. */
@@ -145,7 +151,10 @@ export function registerQueries(db: AttendanceDatabase, timeZone: string) {
           return {
             employee: { id: e.id, name: e.name, deactivated: e.deactivatedAt !== null },
             cells,
-            totalMinutes: cells.reduce((total, cell) => total + cell.minutes, 0),
+            totalMinutes: minutesWorked(
+              own.filter((entry) => !entry.voidedAt),
+              now,
+            ),
           };
         })
         .filter(
@@ -187,7 +196,7 @@ function registerCell(
     day,
     entries,
     span: span(counted),
-    minutes: counted.reduce((total, entry) => total + entry.minutes, 0),
+    minutes: minutesWorked(counted, now),
     entryCount: counted.length,
     severalEntries: counted.length > 1,
     hasMissedClockOut: counted.some((entry) => entry.state === "missed-clock-out"),

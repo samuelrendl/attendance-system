@@ -41,23 +41,20 @@ export function entryState(entry: TimedEntry, now: Date): EntryState {
 /**
  * The whole minutes a Time entry counts for at `now`: its duration once
  * completed, the time since its Clock in while On site, and nothing for a
- * Missed clock-out. Each entry is cut down to whole minutes (no rounding up),
- * so a day's or a week's total is always the sum of its entries' minutes.
+ * Missed clock-out. It is cut down to whole minutes (no rounding up).
  */
 export function entryMinutes(entry: TimedEntry, now: Date): number {
-  switch (entryState(entry, now)) {
-    case "completed":
-      return wholeMinutes(entry.clockIn, entry.clockOut!);
-    case "on-site":
-      return wholeMinutes(entry.clockIn, now);
-    case "missed-clock-out":
-      return 0;
-  }
+  return minutesWorked([entry], now);
 }
 
-/** The minutes worked across these Time entries at `now` (see `entryMinutes`). Gaps between them don't count. */
+/**
+ * The whole minutes worked across these Time entries at `now`: their exact
+ * durations (see `entryMinutes`) added up, then cut down to whole minutes
+ * once, so two entries of 29m 40s make 59 minutes. Gaps between them don't count.
+ */
 export function minutesWorked(entries: readonly TimedEntry[], now: Date): number {
-  return entries.reduce((total, entry) => total + entryMinutes(entry, now), 0);
+  const totalMs = entries.reduce((total, entry) => total + durationMs(entry, now), 0);
+  return Math.floor(totalMs / MINUTE_MS);
 }
 
 /**
@@ -170,8 +167,20 @@ export function workplaceDateTime(value: string, timeZone: string): Date | null 
 
 const DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
 
-function wholeMinutes(from: Date, to: Date): number {
-  return Math.max(0, Math.floor((to.getTime() - from.getTime()) / MINUTE_MS));
+/** The exact time a Time entry counts for at `now`, in milliseconds (see `entryMinutes`). */
+function durationMs(entry: TimedEntry, now: Date): number {
+  switch (entryState(entry, now)) {
+    case "completed":
+      return elapsedMs(entry.clockIn, entry.clockOut!);
+    case "on-site":
+      return elapsedMs(entry.clockIn, now);
+    case "missed-clock-out":
+      return 0;
+  }
+}
+
+function elapsedMs(from: Date, to: Date): number {
+  return Math.max(0, to.getTime() - from.getTime());
 }
 
 /** How far the time zone's wall clock is ahead of UTC at this instant, in milliseconds. */

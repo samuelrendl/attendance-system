@@ -27,7 +27,7 @@ export type Timesheet = {
    * entry belongs to the day of its Clock in) and the minutes worked.
    */
   days: RegisterCell[];
-  /** The minutes worked in the week, the Register's Total: the sum of the days' minutes. */
+  /** The minutes worked in the week: the Register's Total (see `RegisterRow.totalMinutes`). */
   totalMinutes: number;
 };
 

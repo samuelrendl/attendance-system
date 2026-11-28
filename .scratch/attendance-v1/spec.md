@@ -167,7 +167,7 @@ Forgotten Clock outs don't produce absurd 24-hour Time entries. After 16 hours a
 - **Day and week.**
   - A Time entry belongs to the calendar day of its Clock in in the workplace time zone, even if it ends after midnight.
   - Weeks run Monday to Sunday.
-  - Durations are exact to the minute, with no rounding.
+  - Durations are exact: hours today, a Register cell's hours, the weekly Total and the Timesheet total add up the exact durations of their Time entries and round down to the whole minute once, at the end (two entries of 29m 40s make 59 minutes, not 58). Each Time entry on its own shows its whole minutes, rounded down. Nothing is ever rounded up.
 - **Register cell.** For each Employee and day, over that day's non-voided Time entries:
   - The span runs from the earliest Clock in to the latest Clock out.
   - If the last entry is open, the span shows **now** when the Employee is On site and **unknown** when it's a Missed clock-out.
