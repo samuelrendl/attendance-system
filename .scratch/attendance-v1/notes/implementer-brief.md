@@ -31,6 +31,7 @@ Stop any servers you started before you finish.
 
 **Prefer a real Postgres for E2E.** The PGlite socket server is flaky when several connections hit it at once (`bind message supplies 1 parameters, but prepared statement requires 2`), which fails E2E tests at random. Use Docker instead, named after your ticket, and remove it when you're done:
 `docker run -d --name attNN-pg -e POSTGRES_PASSWORD=postgres -p 55NN:5432 postgres:18-alpine`, with `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:55NN/postgres`.
+If Docker isn't running, stay on PGlite but run Playwright with `--workers=1`, and say so in your report.
 
 **Kiosk E2E selectors:** the name picker (ticket 08) is a `listbox` of `option`s. Use `page.getByRole("option", { name: "<Name>" })`, and match the name as a substring, because an On site Employee's name ends in ", on site".
 
