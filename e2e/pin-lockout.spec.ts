@@ -27,7 +27,7 @@ async function enterPin(page: Page, pin: string) {
 }
 
 const pickName = (page: Page, name: string) =>
-  page.getByRole("list", { name: "Employees" }).getByRole("button", { name }).click();
+  page.getByRole("listbox", { name: "Employees" }).getByRole("option", { name }).click();
 
 const confirmation = (page: Page) => page.getByRole("status");
 
