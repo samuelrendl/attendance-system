@@ -35,19 +35,6 @@ async function voidEntry(attendance: Attendance, timeEntryId: string, isoLocal: 
   if (!result.ok) throw new Error(`Void was refused: ${result.problems}`);
 }
 
-async function addEntry(attendance: Attendance, employeeId: string, clockIn: string, clockOut: string, now: string) {
-  const result = await attendance.addTimeEntry({
-    employeeId,
-    clockIn: at(clockIn),
-    clockOut: at(clockOut),
-    reason: "Forgot to clock in",
-    admin: ADMIN,
-    now: at(now),
-  });
-  if (!result.ok) throw new Error(`Add was refused: ${result.problems}`);
-  return result.timeEntryId;
-}
-
 describe("A Voided Time entry", () => {
   test("doesn't make its Employee On site now", async () => {
     const attendance = await createTestAttendance();
@@ -103,14 +90,9 @@ describe("A Voided Time entry", () => {
     await tap(attendance, tom.id, "2026-11-23T09:00:00");
     const clockOut: TapResult = await tap(attendance, tom.id, "2026-11-23T17:00:00");
     if (clockOut.outcome !== "clocked-out") throw new Error(`Tap was ${clockOut.outcome}`);
-    const later = await addEntry(
-      attendance,
-      tom.id,
-      "2026-11-23T17:30:00",
-      "2026-11-23T18:00:00",
-      "2026-11-23T17:00:02",
-    );
-    await voidEntry(attendance, later, "2026-11-23T17:00:03");
+    // Tom taps again by mistake, clocking in a later Time entry, and the Admin voids it.
+    const later = await tap(attendance, tom.id, "2026-11-23T17:00:01");
+    await voidEntry(attendance, later.timeEntryId, "2026-11-23T17:00:03");
 
     expect(
       await attendance.undo({ handle: clockOut.undo, kioskId: KIOSK_ID, now: at("2026-11-23T17:00:05") }),

@@ -177,6 +177,7 @@ Forgotten Clock outs don't produce absurd 24-hour Time entries. After 16 hours a
 - **Corrections.**
   - Every Correction needs a non-empty reason and records the Admin, the time, the kind (change, add or void), and the Time entry's state before and after.
   - Corrections may not produce a Clock out at or before its Clock in, or overlapping non-voided Time entries for the same Employee.
+  - Corrections may not set a Clock in or a Clock out in the future (after `now`), whether they change a Time entry's times or add one.
   - A voided Time entry can't be corrected again.
   - Changing times on a Missed clock-out is how the Admin closes it.
 - **Deactivation.**

@@ -28,6 +28,9 @@ export function problemsToErrors(problems: CorrectionProblem[]): Errors {
       case "clock-out-not-after-clock-in":
         errors.clockOut = "The Clock out must be after the Clock in.";
         break;
+      case "in-the-future":
+        errors.form = "The Clock in and Clock out can't be in the future.";
+        break;
       case "overlap":
         errors.form = "This would overlap another of the Employee's Time entries.";
         break;
