@@ -29,6 +29,13 @@
       "when": 1795815463610,
       "tag": "0003_employee_pin_and_deactivation",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795858974400,
+      "tag": "0004_time_entry_kiosk_and_version",
+      "breakpoints": true
     }
   ]
 }

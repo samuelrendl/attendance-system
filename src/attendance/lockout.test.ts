@@ -123,6 +123,19 @@ describe("PIN lockout", () => {
       outcome: "wrong-pin",
     });
   });
+
+  test("doesn't stop an Undo: Undo isn't a PIN attempt", async () => {
+    const attendance = await createTestAttendance();
+    const ada = await addEmployee(attendance);
+    const clockIn = await tapper(attendance, ada.id, "1234", FRONT_DOOR)("2026-11-23T09:00:00");
+    if (clockIn.outcome !== "clocked-in") throw new Error("Expected a Clock in");
+    // Someone at the back door gets Ada locked out straight after.
+    await wrongPins(tapper(attendance, ada.id, "1234", BACK_DOOR), 5, "2026-11-23T09:00:01");
+
+    expect(
+      await attendance.undo({ handle: clockIn.undo, kioskId: FRONT_DOOR, now: at("2026-11-23T09:00:08") }),
+    ).toMatchObject({ outcome: "undone", undid: "clock-in" });
+  });
 });
 
 describe("Lockouts in the admin area", () => {
