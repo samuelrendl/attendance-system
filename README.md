@@ -52,6 +52,7 @@ The settings for Compose itself (image tag, Postgres credentials, host ports, ba
 | `pnpm db:generate` | Generates a migration from `src/attendance/schema.ts` and `src/auth/schema.ts` |
 | `pnpm db:migrate`  | Applies migrations to `DATABASE_URL`                          |
 | `pnpm db:local`    | In-memory Postgres (PGlite) on port 5432, for when there's no Docker |
+| `pnpm db:seed`     | Fills an empty database with fake data (10 Employees, four weeks of Time entries, some Corrections) and prints their PINs. Development only; refuses if any Employee exists |
 
 ## Admin access
 
